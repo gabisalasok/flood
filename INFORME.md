@@ -61,4 +61,5 @@ $$\text{Riesgo Actual} = 0.40\cdot F_{\text{Altura}} + 0.20\cdot F_{\text{Tenden
 - **Seguridad aplicada:** `robots.txt` y meta `noai, noimageai` contra crawlers de IA/scrapers, **Content Security Policy (CSP)** estricta (`script-src 'self'`, conexiones limitadas únicamente a INA y Open-Meteo), validación estricta de rangos numéricos y cooldown de 15 s en actualización manual.
 
 ---
-**Elaborado por:** Gabriel Salas
+**Gabriel Salas**  
+Espacio técnico de comunicación y diseño visual
