@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="robots" content="noai, noimageai" />
+  <title>Informe Oficial — Monitor Hidrométrico Río Paraguay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <img src="logo-gabriel-salas.svg" alt="Gabriel Salas — Diseño y Sistemas" class="brand-logo" />
+      <div class="controls">
+        <a href="index.html" class="icon-btn back-link">← Volver al monitor en vivo</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main report-main">
+    <article class="panel report-card">
+      <div>
+        <span class="label">DOCUMENTO TÉCNICO Y CIUDADANO</span>
+        <h1 class="report-title">Monitor Hidrométrico Oficial — Río Paraguay</h1>
+      </div>
+
+      <section>
+        <h2 class="report-h2">1. Qué es esta aplicación</h2>
+        <p class="report-p">
+          Es un monitor hidrometeorológico público y en tiempo real que reúne el nivel observado del <strong>Río Paraguay</strong> y las condiciones de lluvia para <strong>Puerto Formosa</strong>, <strong>Alberdi (Paraguay)</strong>, <strong>Puerto Pilcomayo</strong>, <strong>Puerto Bermejo</strong> e <strong>Isla del Cerrito</strong>, junto con la referencia de descarga en el <strong>Río Paraná (Corrientes)</strong>.
+        </p>
+      </section>
+
+      <section>
+        <h2 class="report-h2">2. Cuál es su fin y qué busca realmente</h2>
+        <ul class="report-ul">
+          <li><strong>Evitar rumores y desinformación:</strong> sustituye capturas sueltas de redes sociales por mediciones directas de organismos oficiales.</li>
+          <li><strong>Explicar el estancamiento ("no corre"):</strong> muestra la pendiente entre Formosa y la confluencia con el Paraná; cuando el Paraná supera alerta o evacuación, actúa como tapón hidráulico y bloquea el drenaje pluvial urbano.</li>
+          <li><strong>Cero alarmismo infundado:</strong> no incluye simuladores manipulables ni proyecciones futuras hacia fechas próximas. Informa únicamente lo que ya se midió y distingue de forma explícita cuando el río entra <strong>EN BAJANTE</strong> o está <strong>ESTACIONARIO</strong>.</li>
+          <li><strong>Lectura inmediata:</strong> cambia su señal entre <strong>Verde</strong> (&lt;35%), <strong>Amarillo-Anaranjado #ffab30</strong> (35%–69%) y <strong>Rojo</strong> (≥70%).</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2 class="report-h2">3. Cómo toma la información</h2>
+        <ul class="report-ul">
+          <li><strong>INA · API A5 (RHN y PNA):</strong> al abrir la web y cada 5 minutos consulta telemetría horaria automática (RHN/SSRH) y escalas oficiales de Prefectura Naval Argentina.</li>
+          <li><strong>Alberdi (PY):</strong> utiliza las cotas oficiales de <strong>DMH–DINAC</strong> (Alerta 6.00 m / Evacuación 7.00 m) y la referencia directa del tramo espejo frente a Puerto Formosa, dado que la red DINAC en INA tiene acceso restringido (<code>public: false</code>), junto con clima local en vivo.</li>
+          <li><strong>Open-Meteo:</strong> obtiene temperatura, humedad, lluvia actual y acumulado previsto a 24 h y 72 h para las coordenadas de cada localidad.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2 class="report-h2">4. Fórmula de riesgo actual y seguridad</h2>
+        <div class="mono report-formula">
+          Riesgo = 0.40·Altura + 0.20·TendenciaReal(24h/72h) + 0.20·RemansoParaná + 0.20·Lluvia
+        </div>
+        <p class="report-note">
+          Alojada en infraestructura estática sin costo ($0/mes), protegida con <code>robots.txt</code> y meta <code>noai</code> contra bots de IA, política CSP estricta (<code>script-src 'self'</code>), validación numérica y cooldown anti-abuso.
+        </p>
+      </section>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner mono">
+      <div class="sources">
+        <a href="index.html">Monitor en vivo</a>
+        <a href="https://alerta.ina.gob.ar/pub/mapa" target="_blank" rel="noopener noreferrer">INA</a>
+        <a href="https://contenidosweb.prefecturanaval.gob.ar/alturas/" target="_blank" rel="noopener noreferrer">PNA</a>
+        <a href="https://www.meteorologia.gov.py/hidrologia/" target="_blank" rel="noopener noreferrer">DMH</a>
+      </div>
+      <div class="emerg">103 Defensa Civil · 106 Prefectura · 911</div>
+    </div>
+  </footer>
+</body>
+</html>

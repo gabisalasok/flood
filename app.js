@@ -5,7 +5,7 @@ const STATIONS = {
   formosa: {
     key: 'formosa',
     name: 'Puerto Formosa',
-    city: 'Formosa',
+    city: 'Formosa (AR)',
     lat: -26.1775,
     lon: -58.1781,
     alert: 7.80,
@@ -16,13 +16,32 @@ const STATIONS = {
     seriesPna: 57,
     fallbackHeight: 9.95,
     fallbackDelta24Cm: 19,
-    fallbackDelta72Cm: 65,
+    fallbackDelta72Cm: 74,
+    fallbackTime: '2026-12-25T15:00:00.000Z'
+  },
+  alberdi: {
+    key: 'alberdi',
+    name: 'Alberdi (PY)',
+    city: 'Alberdi (PY)',
+    lat: -26.1888,
+    lon: -58.1474,
+    alert: 6.00,   // Cota oficial DMH-DINAC (estación INA 165)
+    evac: 7.00,    // Cota oficial DMH-DINAC (estación INA 165)
+    low: 1.50,
+    maxScale: 11.5,
+    seriesRhn: null,
+    seriesPna: null,
+    mirrorStation: 'formosa', // DMH-DINAC (public:false): comparte tramo frente a Pto. Formosa
+    mirrorNote: 'Ref. tramo Formosa · DMH A:6.0 E:7.0',
+    fallbackHeight: 9.97,
+    fallbackDelta24Cm: 19,
+    fallbackDelta72Cm: 74,
     fallbackTime: '2026-12-25T15:00:00.000Z'
   },
   pilcomayo: {
     key: 'pilcomayo',
     name: 'Puerto Pilcomayo',
-    city: 'Clorinda',
+    city: 'Clorinda (AR)',
     lat: -25.2847,
     lon: -57.7186,
     alert: 5.35,
@@ -31,15 +50,15 @@ const STATIONS = {
     maxScale: 11.2,
     seriesRhn: null,
     seriesPna: 55,
-    fallbackHeight: 9.35,
+    fallbackHeight: 9.24,
     fallbackDelta24Cm: 11,
     fallbackDelta72Cm: 42,
-    fallbackTime: '2026-12-25T18:00:00.000Z'
+    fallbackTime: '2026-12-24T03:00:00.000Z'
   },
   bermejo: {
     key: 'bermejo',
     name: 'Puerto Bermejo',
-    city: 'Pto. Bermejo',
+    city: 'Pto. Bermejo (AR)',
     lat: -26.9267,
     lon: -58.5067,
     alert: 6.50,
@@ -48,15 +67,15 @@ const STATIONS = {
     maxScale: 10.5,
     seriesRhn: null,
     seriesPna: 58,
-    fallbackHeight: 8.39,
+    fallbackHeight: 8.13,
     fallbackDelta24Cm: 13,
     fallbackDelta72Cm: 38,
-    fallbackTime: '2026-12-25T18:00:00.000Z'
+    fallbackTime: '2026-12-24T03:00:00.000Z'
   },
   cerrito: {
     key: 'cerrito',
     name: 'Isla del Cerrito',
-    city: 'Cerrito',
+    city: 'Cerrito (AR)',
     lat: -27.2958,
     lon: -58.6231,
     alert: 6.20,
@@ -74,8 +93,8 @@ const STATIONS = {
 
 const DOWNSTREAM_STATIONS = {
   velaz: { seriesId: 6918, alert: 4.5, evac: 5.5, fallback: 5.01 },
-  corrientes: { seriesId: 19, alert: 6.50, evac: 7.00, fallback: 8.15 },
-  barranqueras: { seriesId: 20, alert: 6.00, evac: 6.50, fallback: 7.92 }
+  corrientes: { seriesId: 19, alert: 6.50, evac: 7.00, fallback: 8.13 },
+  barranqueras: { seriesId: 20, alert: 6.00, evac: 6.50, fallback: 7.91 }
 };
 
 const REFRESH_COOLDOWN_MS = 15000;
@@ -236,7 +255,6 @@ function summarizeSeries(rhnObs, pnaObs, fallbackHeight, fallbackDeltaCm, fallba
     || (primary.length >= 2 ? primary[primary.length - 2] : null);
   const delta24Cm = prev24 ? Math.round((latest.valor - prev24.valor) * 100) : 0;
 
-  // Para 72h preferimos la serie diaria PNA si la serie primaria horaria tiene menos de 3 días
   const base72 = (hasPna && (latestMs - new Date(primary[0].timestart).getTime()) < 54 * 3600 * 1000) ? pnaObs : primary;
   const prev72 = findReadingNear(base72, latestMs - 72 * 3600 * 1000, 48, 110, latestMs);
   const delta72Cm = prev72 ? Math.round((latest.valor - prev72.valor) * 100) : delta24Cm;
@@ -296,11 +314,9 @@ function summarizeWeather(raw) {
   };
 }
 
-// Cálculo estrictamente basado en mediciones actuales y variación real observada (cero proyecciones)
 function computeFloodRisk({ stationCfg, height, delta24Cm, delta72Cm, cerritoHeight, corrientesHeight, weather }) {
   const { alert, evac, low } = stationCfg;
 
-  // 1. Altura actual vs. cotas oficiales (40%)
   let fAltura = 0;
   if (height > low && height < alert) {
     fAltura = ((height - low) / (alert - low)) * 38;
@@ -310,7 +326,6 @@ function computeFloodRisk({ stationCfg, height, delta24Cm, delta72Cm, cerritoHei
     fAltura = 72 + Math.min(28, ((height - evac) / 1.8) * 28);
   }
 
-  // 2. Tendencia real observada en 24h y 72h (20%) — baja explícitamente cuando el río está en bajante
   let fTendencia = 30;
   if (delta24Cm <= -3) {
     fTendencia = clamp(24 + delta24Cm * 1.8 + (delta72Cm <= -10 ? -6 : 0), 0, 30);
@@ -320,7 +335,6 @@ function computeFloodRisk({ stationCfg, height, delta24Cm, delta72Cm, cerritoHei
     fTendencia = delta72Cm <= -6 ? 18 : 30;
   }
 
-  // 3. Efecto remanso en confluencia Paraná (20%)
   const corrAlert = 6.50;
   const corrEvac = 7.00;
   let fRemanso = 0;
@@ -336,7 +350,6 @@ function computeFloodRisk({ stationCfg, height, delta24Cm, delta72Cm, cerritoHei
     fRemanso = Math.min(100, fRemanso + 10);
   }
 
-  // 4. Riesgo de lluvia actual/inmediata + drenaje (20%)
   const rawRain = (weather.rain24 / 60) * 65 + (weather.rain72 / 120) * 20 + (weather.prob24 / 100) * 15 + (weather.rainNow > 0 ? 12 : 0);
   let fLluvia = clamp(rawRain, 0, 100);
   if (height >= evac) fLluvia = clamp(Math.max(20, fLluvia * 1.6), 0, 100);
@@ -371,7 +384,6 @@ function computeFloodRisk({ stationCfg, height, delta24Cm, delta72Cm, cerritoHei
   };
 }
 
-// Gráfico estrictamente de mediciones reales observadas (sin proyección futura)
 function renderHydroChart(cfg, obsSeries, currentHeight) {
   const wrap = document.getElementById('hydroChartWrap');
   const points = obsSeries.length ? obsSeries : [{ time: new Date().toISOString(), val: currentHeight }];
@@ -435,9 +447,18 @@ function formatDeltaCm(cm) {
   return `${sign}${cm}cm`;
 }
 
-function render() {
-  const cfg = STATIONS[state.selectedKey];
-  const liveStation = state.liveData.stations[state.selectedKey] || {
+function getStationSummary(key) {
+  const cfg = STATIONS[key];
+  const direct = state.liveData.stations[key];
+  if (direct) return direct;
+  if (cfg.mirrorStation && state.liveData.stations[cfg.mirrorStation]) {
+    const m = state.liveData.stations[cfg.mirrorStation];
+    return {
+      ...m,
+      sourceLabel: `Ref. Formosa (${m.sourceLabel})`
+    };
+  }
+  return {
     current: cfg.fallbackHeight,
     delta24Cm: cfg.fallbackDelta24Cm,
     delta72Cm: cfg.fallbackDelta72Cm,
@@ -446,7 +467,12 @@ function render() {
     sourceLabel: 'Respaldo',
     series: []
   };
-  const cerritoLive = state.liveData.stations.cerrito || { current: STATIONS.cerrito.fallbackHeight };
+}
+
+function render() {
+  const cfg = STATIONS[state.selectedKey];
+  const liveStation = getStationSummary(state.selectedKey);
+  const cerritoLive = getStationSummary('cerrito');
   const corrLive = state.liveData.downstream.corrientes || { current: DOWNSTREAM_STATIONS.corrientes.fallback };
   const weather = state.liveData.weather[state.selectedKey] || summarizeWeather(null);
 
@@ -501,16 +527,18 @@ function render() {
   document.getElementById('wRainSums').textContent = `${weather.rain24}/${weather.rain72} mm`;
   document.getElementById('wHumidity').textContent = `${Math.round(weather.humidity)}%`;
 
-  const formosaH = state.liveData.stations.formosa?.current ?? STATIONS.formosa.fallbackHeight;
-  const slope = formosaH - corrientesHeight;
+  const formosaS = getStationSummary('formosa');
+  const alberdiS = getStationSummary('alberdi');
+  const slope = formosaS.current - corrientesHeight;
   document.getElementById('hydraulicSlope').textContent = `Δ ${fmt(slope)}m · ${corrientesHeight >= 6.5 ? 'Remanso' : 'Libre'}`;
 
   const nodes = [
-    { key: 'pilcomayo', name: 'Pto. Pilcomayo', h: state.liveData.stations.pilcomayo?.current ?? STATIONS.pilcomayo.fallbackHeight, a: 5.35, e: 6.00, pick: true },
-    { key: 'formosa', name: 'Pto. Formosa', h: formosaH, a: 7.80, e: 8.30, pick: true },
+    { key: 'pilcomayo', name: 'Pto. Pilcomayo (AR)', h: getStationSummary('pilcomayo').current, a: 5.35, e: 6.00, pick: true },
+    { key: 'alberdi', name: 'Alberdi (PY ↔ Paso)', h: alberdiS.current, a: 6.00, e: 7.00, pick: true },
+    { key: 'formosa', name: 'Pto. Formosa (AR)', h: formosaS.current, a: 7.80, e: 8.30, pick: true },
     { key: 'velaz', name: 'Pto. Velaz (Bermejo)', h: state.liveData.downstream.velaz?.current ?? DOWNSTREAM_STATIONS.velaz.fallback, a: 4.50, e: 5.50, pick: false },
-    { key: 'bermejo', name: 'Pto. Bermejo', h: state.liveData.stations.bermejo?.current ?? STATIONS.bermejo.fallbackHeight, a: 6.50, e: 7.00, pick: true },
-    { key: 'cerrito', name: 'Isla del Cerrito', h: cerritoHeight, a: 6.20, e: 6.80, pick: true },
+    { key: 'bermejo', name: 'Pto. Bermejo (AR)', h: getStationSummary('bermejo').current, a: 6.50, e: 7.00, pick: true },
+    { key: 'cerrito', name: 'Isla del Cerrito (AR)', h: cerritoHeight, a: 6.20, e: 6.80, pick: true },
     { key: 'corrientes', name: 'Corrientes (Paraná)', h: corrientesHeight, a: 6.50, e: 7.00, pick: false }
   ];
 
@@ -560,7 +588,7 @@ async function loadAllData(isManual = false) {
 
   try {
     await Promise.all([
-      ...Object.values(STATIONS).map(async (cfg) => {
+      ...Object.values(STATIONS).filter((c) => !c.mirrorStation).map(async (cfg) => {
         try {
           const [rhn, pna] = await Promise.all([
             cfg.seriesRhn ? fetchInaSeries(cfg.seriesRhn, start, end).catch(() => []) : Promise.resolve([]),
