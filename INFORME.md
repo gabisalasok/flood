@@ -1,4 +1,4 @@
-# Informe Técnico y Ciudadano — Monitor Hidrométrico Oficial del Río Paraguay
+# Informe de Datos — Monitor Hidrométrico Oficial del Río Paraguay
 
 **Autoría y Dirección de Sistemas:** Gabriel Salas  
 **Repositorio:** `https://github.com/gabisalasok/flood`  
@@ -59,3 +59,6 @@ $$\text{Riesgo Actual} = 0.40\cdot F_{\text{Altura}} + 0.20\cdot F_{\text{Tenden
 ## 5. Sostenibilidad, coste y ciberseguridad
 - **Coste operativo:** **$0/mes** (alojamiento estático en GitHub Pages + API abierta INA A5 + Open-Meteo).
 - **Seguridad aplicada:** `robots.txt` y meta `noai, noimageai` contra crawlers de IA/scrapers, **Content Security Policy (CSP)** estricta (`script-src 'self'`, conexiones limitadas únicamente a INA y Open-Meteo), validación estricta de rangos numéricos y cooldown de 15 s en actualización manual.
+
+---
+**Elaborado por:** Gabriel Salas
