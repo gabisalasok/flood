@@ -42,7 +42,7 @@ Cada vez que una persona abre la página (y automáticamente cada **5 minutos** 
 
 ---
 
-## 4. Cómo se calcula el porcentaje de riesgo actual
+## 4. Fórmula de riesgo
 El índice de **Riesgo Actual (0% a 100%)** evalúa exclusivamente condiciones **presentes y variaciones observadas**:
 
 $$\text{Riesgo Actual} = 0.40\cdot F_{\text{Altura}} + 0.20\cdot F_{\text{Tendencia Real}} + 0.20\cdot F_{\text{Remanso}} + 0.20\cdot F_{\text{Lluvia}}$$
@@ -62,4 +62,4 @@ $$\text{Riesgo Actual} = 0.40\cdot F_{\text{Altura}} + 0.20\cdot F_{\text{Tenden
 
 ---
 **Gabriel Salas**  
-Espacio técnico de comunicación y diseño visual
+Técnico en comunicación y diseño visual
