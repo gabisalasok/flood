@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Río Paraguay — Monitor Hidrométrico Oficial</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-alert="red">
+  <div class="state-strip" id="stateStrip" role="status" aria-live="polite">
+    <div class="container strip-inner">
+      <div class="strip-left">
+        <span class="dot-live" aria-hidden="true"></span>
+        <strong id="stripLabel">CARGANDO</strong>
+        <span class="mono" id="stripSummary">—</span>
+      </div>
+      <div class="strip-right mono">
+        <span id="modePill">EN VIVO</span>
+        <span id="lastSync">—</span>
+      </div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <img src="logo-gabriel-salas.svg" alt="Gabriel Salas — Diseño y Sistemas" class="brand-logo" />
+
+      <div class="controls">
+        <nav class="tabs" role="tablist" aria-label="Estaciones">
+          <button class="tab active" data-station="formosa" role="tab" aria-selected="true">Formosa</button>
+          <button class="tab" data-station="pilcomayo" role="tab" aria-selected="false">Pilcomayo</button>
+          <button class="tab" data-station="bermejo" role="tab" aria-selected="false">Bermejo</button>
+          <button class="tab" data-station="cerrito" role="tab" aria-selected="false">Cerrito</button>
+        </nav>
+        <button class="icon-btn" id="refreshBtn" title="Actualizar ahora" aria-label="Actualizar datos oficiales">↻</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main">
+    <section class="kpi-grid">
+      <article class="panel kpi-prob">
+        <div class="kpi-head">
+          <span class="label">RIESGO DE INUNDACIÓN</span>
+          <span class="badge" id="stateChip">—</span>
+        </div>
+        <div class="prob-row">
+          <div class="prob-num mono" id="gaugePercent">--%</div>
+          <svg class="mini-ring" viewBox="0 0 120 70" aria-hidden="true">
+            <path d="M 12 60 A 48 48 0 0 1 108 60" fill="none" stroke="var(--track)" stroke-width="10" stroke-linecap="round"/>
+            <path id="gaugeArc" d="M 12 60 A 48 48 0 0 1 108 60" fill="none" stroke="var(--state)" stroke-width="10" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="150.8"/>
+          </svg>
+        </div>
+        <div class="sub-factors mono" id="factorRow">—</div>
+      </article>
+
+      <article class="panel">
+        <div class="kpi-head">
+          <span class="label" id="riverStationTitle">PUERTO FORMOSA</span>
+          <span class="micro mono" id="riverSourceBadge">—</span>
+        </div>
+        <div class="big-val"><span class="mono" id="riverHeight">--.--</span><small>m</small></div>
+        <div class="bar-track">
+          <div class="bar-fill" id="thresholdFill"></div>
+          <span class="mark mark-a" id="markerAlert"></span>
+          <span class="mark mark-e" id="markerEvac"></span>
+        </div>
+        <div class="meta-row mono">
+          <span id="riverDelta24">—</span>
+          <span id="labelThresholds">—</span>
+          <span id="riverForecastMax">—</span>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="kpi-head">
+          <span class="label" id="weatherCityTitle">CLIMA ACTUAL</span>
+          <span class="micro mono" id="wDrainage">—</span>
+        </div>
+        <div class="big-val"><span class="mono" id="wTemp">--</span><small>°C</small></div>
+        <div class="weather-pairs mono">
+          <div><span>Lluvia</span><strong id="wRainNow">--</strong></div>
+          <div><span>Prob 24h</span><strong id="wRainProb">--%</strong></div>
+          <div><span>24h / 72h</span><strong id="wRainSums">--</strong></div>
+          <div><span>Humedad</span><strong id="wHumidity">--%</strong></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="data-grid">
+      <article class="panel">
+        <div class="kpi-head">
+          <span class="label">CORREDOR PARAGUAY → PARANÁ</span>
+          <span class="micro mono" id="hydraulicSlope">—</span>
+        </div>
+        <div class="corridor-list" id="corridorNodes"></div>
+      </article>
+
+      <article class="panel">
+        <div class="kpi-head">
+          <span class="label" id="hydroChartTitle">EVOLUCIÓN + PRONÓSTICO INA</span>
+          <span class="micro mono">Observado · Pronóstico · Alerta · Evac</span>
+        </div>
+        <div class="chart-wrap" id="hydroChartWrap"></div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner mono">
+      <div class="sources">
+        <a href="https://alerta.ina.gob.ar/pub/mapa" target="_blank" rel="noopener noreferrer">INA</a>
+        <a href="https://contenidosweb.prefecturanaval.gob.ar/alturas/" target="_blank" rel="noopener noreferrer">PNA</a>
+        <a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener noreferrer">SMN</a>
+        <a href="https://www.meteorologia.gov.py/hidrologia/" target="_blank" rel="noopener noreferrer">DMH</a>
+      </div>
+      <div class="emerg">103 Defensa Civil · 106 Prefectura · 911</div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
