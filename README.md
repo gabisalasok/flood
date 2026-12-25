@@ -1,6 +1,6 @@
 # HIDROMET · Río Paraguay
 
-Monitor hidrométrico minimalista en tiempo real para el corredor del **Río Paraguay** (Puerto Formosa, Puerto Pilcomayo, Puerto Bermejo e Isla del Cerrito) y su confluencia con el **Río Paraná** (Corrientes).
+Monitor independiente con datos oficiales en tiempo real para el corredor del **Río Paraguay** (Puerto Formosa, Alberdi PY como referencia tomada de Formosa, Puerto Pilcomayo, Puerto Bermejo e Isla del Cerrito) y su confluencia con el **Río Paraná** (Corrientes).
 
 ## Criterio de datos
 - **Solo mediciones reales observadas**: sin proyecciones futuras ni simuladores manuales.
@@ -9,8 +9,8 @@ Monitor hidrométrico minimalista en tiempo real para el corredor del **Río Par
 
 ## Semáforo de estado actual
 - **Verde (`#16a34a`, 0%–60%)**: nivel normal / riesgo moderado.
-- **Amarillo-Anaranjado (`#ffab30`, 61%–80%)**: alerta activa o drenaje lento.
-- **Rojo (`#ef4444`, 81%–100%)**: cota de evacuación superada en situación crítica.
+- **Amarillo-Anaranjado (`#ffab30`, 61%–80%)**: alerta activa o drenaje lento (piso mínimo si altura ≥ alerta).
+- **Rojo (`#ef4444`, 81%–100%)**: altura ≥ evacuación = rojo siempre, o riesgo crítico > 80%.
 
 ## Seguridad
 - `robots.txt` + `<meta name="robots" content="noai, noimageai">` contra crawlers de IA/scrapers.

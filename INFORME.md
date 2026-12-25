@@ -1,4 +1,4 @@
-# Informe de Datos — Monitor Hidrométrico Oficial del Río Paraguay
+# Informe de Datos — Monitor independiente con datos oficiales (Río Paraguay)
 
 **Autoría y Dirección de Sistemas:** Gabriel Salas  
 **Repositorio:** `https://github.com/gabisalasok/flood`  
@@ -7,9 +7,9 @@
 ---
 
 ## 1. ¿Qué es esta aplicación?
-Es un monitor hidrometeorológico web, minimalista y de acceso público en tiempo real diseñado para seguir el estado real del **Río Paraguay** en su tramo medio-inferior y su confluencia con el **Río Paraná**, cubriendo los pasos y ciudades ribereñas clave:
+Es un monitor hidrometeorológico independiente, web, minimalista y de acceso público en tiempo real basado en datos oficiales, diseñado para seguir el estado real del **Río Paraguay** en su tramo medio-inferior y su confluencia con el **Río Paraná**, cubriendo los pasos y ciudades ribereñas clave:
 - **Puerto Formosa** (Formosa, Argentina)
-- **Alberdi** (Ñeembucú, Paraguay — cruce fluvial directo frente a Formosa)
+- **Alberdi** (Ñeembucú, Paraguay — altura de referencia tomada de Puerto Formosa; cruce fluvial directo)
 - **Puerto Pilcomayo** (Clorinda, Formosa, Argentina)
 - **Puerto Bermejo** (Chaco, Argentina)
 - **Isla del Cerrito** (Confluencia Paraguay–Paraná, Chaco, Argentina)
@@ -52,7 +52,7 @@ $$\text{Riesgo Actual} = 0.40\cdot F_{\text{Altura}} + 0.20\cdot F_{\text{Tenden
 - **`F_Remanso` (20%):** grado de taponamiento en la descarga hacia el Río Paraná (Corrientes e Isla del Cerrito).
 - **`F_Lluvia` (20%):** lluvia actual y prevista en `24 h / 72 h`, amplificada cuando el río supera la cota de alerta/evacuación porque los desagües por gravedad quedan bloqueados.
 
-**Regla física de seguridad:** si el nivel actual observado supera la cota oficial de *Evacuación*, el indicador nunca muestra Verde (mantiene piso de Alerta/Crítico mientras el agua continúe por encima de la marca oficial).
+**Regla fija de seguridad:** si el nivel actual observado alcanza o supera la cota oficial de *Evacuación*, el indicador marca **Rojo (81%+)** siempre, incluso si el río está estacionario y sin lluvias. Si alcanza o supera la cota de *Alerta*, nunca muestra Verde (mínimo **61%**, Amarillo-Anaranjado `#ffab30`).
 
 ---
 

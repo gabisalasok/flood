@@ -32,7 +32,7 @@ const STATIONS = {
     seriesRhn: null,
     seriesPna: null,
     mirrorStation: 'formosa', // DMH-DINAC (public:false): comparte tramo frente a Pto. Formosa
-    mirrorNote: 'Ref. tramo Formosa · DMH A:6.0 E:7.0',
+    mirrorNote: 'Altura de referencia tomada de Puerto Formosa (INA · RHN). DMH Paraguay no expone feed abierto; cotas de Alberdi: A 6.00 m · E 7.00 m.',
     fallbackHeight: 9.97,
     fallbackDelta24Cm: 19,
     fallbackDelta72Cm: 74,
@@ -357,19 +357,22 @@ function computeFloodRisk({ stationCfg, height, delta24Cm, delta72Cm, cerritoHei
 
   let probability = Math.round(0.40 * fAltura + 0.20 * fTendencia + 0.20 * fRemanso + 0.20 * fLluvia);
 
-  if (height >= evac + 1.00) probability = Math.max(probability, 81);
-  else if (height >= evac) probability = Math.max(probability, 65);
-  else if (height >= alert) probability = Math.max(probability, 45);
+  // Regla fija: altura >= evacuación = rojo (81%+) siempre; altura >= alerta = amarillo-naranja (61%+) mínimo
+  if (height >= evac) {
+    probability = Math.max(probability, 81);
+  } else if (height >= alert) {
+    probability = Math.max(probability, 61);
+  }
 
   probability = clamp(probability, 0, 100);
 
-  // Umbrales: Verde <= 60%, Amarillo-Anaranjado #ffab30 <= 80%, Rojo > 80%
+  // Umbrales: Verde <= 60%, Amarillo-Anaranjado #ffab30 <= 80%, Rojo > 80% (y siempre Rojo si altura >= evac)
   let level = 'green';
   let label = 'NORMAL';
-  if (probability > 80) {
+  if (height >= evac || probability > 80) {
     level = 'red';
     label = delta24Cm <= -3 ? 'EVACUACIÓN · EN BAJANTE' : 'CRÍTICO · EVACUACIÓN';
-  } else if (probability > 60) {
+  } else if (height >= alert || probability > 60) {
     level = 'amber';
     label = delta24Cm <= -3 ? 'ALERTA · EN BAJANTE' : 'ALERTA';
   }
@@ -512,6 +515,14 @@ function render() {
 
   document.getElementById('riverSourceBadge').textContent = `${liveStation.sourceLabel} · ${formatShortTime(liveStation.timestamp)}`;
   document.getElementById('riverHeight').textContent = fmt(height);
+  const mirrorEl = document.getElementById('mirrorNotice');
+  if (cfg.mirrorNote) {
+    mirrorEl.textContent = cfg.mirrorNote;
+    mirrorEl.classList.remove('hidden');
+  } else {
+    mirrorEl.textContent = '';
+    mirrorEl.classList.add('hidden');
+  }
   document.getElementById('thresholdFill').style.width = `${clamp((height / cfg.maxScale) * 100, 0, 100)}%`;
   document.getElementById('markerAlert').style.left = `${clamp((cfg.alert / cfg.maxScale) * 100, 0, 100)}%`;
   document.getElementById('markerEvac').style.left = `${clamp((cfg.evac / cfg.maxScale) * 100, 0, 100)}%`;
@@ -535,7 +546,7 @@ function render() {
 
   const nodes = [
     { key: 'pilcomayo', name: 'Pto. Pilcomayo (AR)', h: getStationSummary('pilcomayo').current, a: 5.35, e: 6.00, pick: true },
-    { key: 'alberdi', name: 'Alberdi (PY ↔ Paso)', h: alberdiS.current, a: 6.00, e: 7.00, pick: true },
+    { key: 'alberdi', name: 'Alberdi (PY · Ref. Formosa)', h: alberdiS.current, a: 6.00, e: 7.00, pick: true },
     { key: 'formosa', name: 'Pto. Formosa (AR)', h: formosaS.current, a: 7.80, e: 8.30, pick: true },
     { key: 'velaz', name: 'Pto. Velaz (Bermejo)', h: state.liveData.downstream.velaz?.current ?? DOWNSTREAM_STATIONS.velaz.fallback, a: 4.50, e: 5.50, pick: false },
     { key: 'bermejo', name: 'Pto. Bermejo (AR)', h: getStationSummary('bermejo').current, a: 6.50, e: 7.00, pick: true },
@@ -571,7 +582,9 @@ function render() {
     cWrap.appendChild(row);
   });
 
-  document.getElementById('hydroChartTitle').textContent = `${cfg.name.toUpperCase()} · OBSERVADO (10 DÍAS)`;
+  document.getElementById('hydroChartTitle').textContent = cfg.mirrorStation
+    ? `${cfg.name.toUpperCase()} · REF. FORMOSA (10 DÍAS)`
+    : `${cfg.name.toUpperCase()} · OBSERVADO (10 DÍAS)`;
   renderHydroChart(cfg, liveStation.series || [], height);
 }
 
