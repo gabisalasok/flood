@@ -357,18 +357,19 @@ function computeFloodRisk({ stationCfg, height, delta24Cm, delta72Cm, cerritoHei
 
   let probability = Math.round(0.40 * fAltura + 0.20 * fTendencia + 0.20 * fRemanso + 0.20 * fLluvia);
 
-  if (height >= evac + 0.50) probability = Math.max(probability, 76);
-  else if (height >= evac) probability = Math.max(probability, 70);
-  else if (height >= alert) probability = Math.max(probability, 40);
+  if (height >= evac + 1.00) probability = Math.max(probability, 81);
+  else if (height >= evac) probability = Math.max(probability, 65);
+  else if (height >= alert) probability = Math.max(probability, 45);
 
   probability = clamp(probability, 0, 100);
 
+  // Umbrales: Verde <= 60%, Amarillo-Anaranjado #ffab30 <= 80%, Rojo > 80%
   let level = 'green';
   let label = 'NORMAL';
-  if (probability >= 70) {
+  if (probability > 80) {
     level = 'red';
     label = delta24Cm <= -3 ? 'EVACUACIÓN · EN BAJANTE' : 'CRÍTICO · EVACUACIÓN';
-  } else if (probability >= 35) {
+  } else if (probability > 60) {
     level = 'amber';
     label = delta24Cm <= -3 ? 'ALERTA · EN BAJANTE' : 'ALERTA';
   }

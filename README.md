@@ -8,9 +8,9 @@ Monitor hidrométrico minimalista en tiempo real para el corredor del **Río Par
 - **Fuentes oficiales**: INA (`alerta.ina.gob.ar/a5` · RHN/PNA) y Open-Meteo.
 
 ## Semáforo de estado actual
-- **Verde (`#16a34a`, < 35%)**: nivel normal.
-- **Amarillo-Anaranjado (`#ffab30`, 35%–69%)**: alerta activa o drenaje lento.
-- **Rojo (`#ef4444`, ≥ 70%)**: cota de evacuación superada actualmente.
+- **Verde (`#16a34a`, 0%–60%)**: nivel normal / riesgo moderado.
+- **Amarillo-Anaranjado (`#ffab30`, 61%–80%)**: alerta activa o drenaje lento.
+- **Rojo (`#ef4444`, 81%–100%)**: cota de evacuación superada en situación crítica.
 
 ## Seguridad
 - `robots.txt` + `<meta name="robots" content="noai, noimageai">` contra crawlers de IA/scrapers.

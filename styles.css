@@ -103,10 +103,29 @@ body {
   flex-wrap: wrap;
 }
 
+.brand-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .brand-logo {
   height: 36px;
   width: auto;
   display: block;
+}
+
+.brand-ig {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #7400df;
+  text-decoration: none;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+}
+
+.brand-ig:hover {
+  text-decoration: underline;
 }
 
 .controls {

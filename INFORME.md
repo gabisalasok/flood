@@ -26,7 +26,7 @@ La aplicación busca **informar con responsabilidad, precisión y cero sensacion
    - **No tiene simuladores manuales** que permitan alterar valores y fabricar capturas falsas.
    - **No muestra proyecciones futuras especulativas** ni curvas hacia fechas próximas que puedan alarmar antes de que un hecho ocurra.
    - **Clarifica cuando el río está en bajante:** distingue de forma explícita entre **EN CRECIDA**, **ESTACIONARIO**, **EN BAJANTE** y **BAJANTE SOSTENIDA** usando la variación real observada de las últimas `24 h` y `72 h`.
-4. **Lectura visual inmediata por semáforo:** cambia toda su señal visual entre **Verde (`< 35%`)**, **Amarillo-Anaranjado (`#ffab30`, `35%–69%`)** y **Rojo (`>= 70%`)**.
+4. **Lectura visual inmediata por semáforo:** cambia toda su señal visual entre **Verde (`0%–60%`)**, **Amarillo-Anaranjado (`#ffab30`, `61%–80%`)** y **Rojo (`81%–100%`)**.
 
 ---
 
