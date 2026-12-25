@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://alerta.ina.gob.ar https://api.open-meteo.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="robots" content="noai, noimageai" />
   <title>Río Paraguay — Monitor Hidrométrico Oficial</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -35,7 +39,7 @@
           <button class="tab" data-station="bermejo" role="tab" aria-selected="false">Bermejo</button>
           <button class="tab" data-station="cerrito" role="tab" aria-selected="false">Cerrito</button>
         </nav>
-        <button class="icon-btn" id="refreshBtn" title="Actualizar ahora" aria-label="Actualizar datos oficiales">↻</button>
+        <button class="icon-btn" id="refreshBtn" title="Actualizar datos oficiales (cooldown 15s)" aria-label="Actualizar datos oficiales">↻</button>
       </div>
     </div>
   </header>
@@ -44,7 +48,7 @@
     <section class="kpi-grid">
       <article class="panel kpi-prob">
         <div class="kpi-head">
-          <span class="label">RIESGO DE INUNDACIÓN</span>
+          <span class="label">RIESGO ACTUAL</span>
           <span class="badge" id="stateChip">—</span>
         </div>
         <div class="prob-row">
@@ -60,18 +64,21 @@
       <article class="panel">
         <div class="kpi-head">
           <span class="label" id="riverStationTitle">PUERTO FORMOSA</span>
+          <span class="trend-pill mono" id="trendPill">—</span>
+        </div>
+        <div class="val-line">
+          <div class="big-val"><span class="mono" id="riverHeight">--.--</span><small>m</small></div>
           <span class="micro mono" id="riverSourceBadge">—</span>
         </div>
-        <div class="big-val"><span class="mono" id="riverHeight">--.--</span><small>m</small></div>
         <div class="bar-track">
           <div class="bar-fill" id="thresholdFill"></div>
           <span class="mark mark-a" id="markerAlert"></span>
           <span class="mark mark-e" id="markerEvac"></span>
         </div>
         <div class="meta-row mono">
-          <span id="riverDelta24">—</span>
+          <span id="riverDelta24">24h: —</span>
+          <span id="riverDelta72">72h: —</span>
           <span id="labelThresholds">—</span>
-          <span id="riverForecastMax">—</span>
         </div>
       </article>
 
@@ -101,8 +108,8 @@
 
       <article class="panel">
         <div class="kpi-head">
-          <span class="label" id="hydroChartTitle">EVOLUCIÓN + PRONÓSTICO INA</span>
-          <span class="micro mono">Observado · Pronóstico · Alerta · Evac</span>
+          <span class="label" id="hydroChartTitle">REGISTRO HISTÓRICO OBSERVADO (10 DÍAS)</span>
+          <span class="micro mono">Observado real · Alerta · Evac</span>
         </div>
         <div class="chart-wrap" id="hydroChartWrap"></div>
       </article>
@@ -117,7 +124,7 @@
         <a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener noreferrer">SMN</a>
         <a href="https://www.meteorologia.gov.py/hidrologia/" target="_blank" rel="noopener noreferrer">DMH</a>
       </div>
-      <div class="emerg">103 Defensa Civil · 106 Prefectura · 911</div>
+      <div class="emerg">Solo mediciones reales observadas · 103 Defensa Civil · 106 Prefectura · 911</div>
     </div>
   </footer>
 

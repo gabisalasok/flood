@@ -153,8 +153,13 @@ body {
   cursor: pointer;
 }
 
-.icon-btn:hover {
+.icon-btn:hover:not(:disabled) {
   border-color: var(--state);
+}
+
+.icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .main {
@@ -207,6 +212,18 @@ body {
   color: var(--state-ink);
 }
 
+.trend-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+}
+
+.trend-falling { background: rgba(22, 163, 74, 0.14); color: #15803d; }
+.trend-steady  { background: rgba(100, 116, 139, 0.14); color: #475569; }
+.trend-rising  { background: rgba(239, 68, 68, 0.14); color: #b91c1c; }
+
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -253,11 +270,23 @@ body[data-alert="amber"] .prob-num {
   padding-top: 10px;
 }
 
+.val-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
 .big-val {
   display: flex;
   align-items: baseline;
   gap: 4px;
   margin-bottom: 12px;
+}
+
+.val-line .big-val {
+  margin-bottom: 0;
 }
 
 .big-val span {

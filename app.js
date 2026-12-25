@@ -1,5 +1,5 @@
-// HIDROMET · Río Paraguay (Solo datos oficiales en vivo)
-// Fuentes: Instituto Nacional del Agua (alerta.ina.gob.ar/a5) + Open-Meteo
+// HIDROMET · Río Paraguay (Solo mediciones reales observadas, sin proyecciones)
+// Fuentes oficiales: INA (alerta.ina.gob.ar/a5) + Open-Meteo
 
 const STATIONS = {
   formosa: {
@@ -14,9 +14,9 @@ const STATIONS = {
     maxScale: 11.5,
     seriesRhn: 6951,
     seriesPna: 57,
-    pronoSeriesId: 3127,
     fallbackHeight: 9.95,
-    fallbackDeltaCm: 19,
+    fallbackDelta24Cm: 19,
+    fallbackDelta72Cm: 65,
     fallbackTime: '2026-12-25T15:00:00.000Z'
   },
   pilcomayo: {
@@ -31,9 +31,9 @@ const STATIONS = {
     maxScale: 11.2,
     seriesRhn: null,
     seriesPna: 55,
-    pronoSeriesId: 1525,
     fallbackHeight: 9.35,
-    fallbackDeltaCm: 11,
+    fallbackDelta24Cm: 11,
+    fallbackDelta72Cm: 42,
     fallbackTime: '2026-12-25T18:00:00.000Z'
   },
   bermejo: {
@@ -48,9 +48,9 @@ const STATIONS = {
     maxScale: 10.5,
     seriesRhn: null,
     seriesPna: 58,
-    pronoSeriesId: null,
     fallbackHeight: 8.39,
-    fallbackDeltaCm: 13,
+    fallbackDelta24Cm: 13,
+    fallbackDelta72Cm: 38,
     fallbackTime: '2026-12-25T18:00:00.000Z'
   },
   cerrito: {
@@ -65,9 +65,9 @@ const STATIONS = {
     maxScale: 10.5,
     seriesRhn: 34035,
     seriesPna: 59,
-    pronoSeriesId: null,
     fallbackHeight: 8.91,
-    fallbackDeltaCm: 2,
+    fallbackDelta24Cm: 2,
+    fallbackDelta72Cm: 8,
     fallbackTime: '2026-12-25T17:00:00.000Z'
   }
 };
@@ -78,12 +78,16 @@ const DOWNSTREAM_STATIONS = {
   barranqueras: { seriesId: 20, alert: 6.00, evac: 6.50, fallback: 7.92 }
 };
 
+const REFRESH_COOLDOWN_MS = 15000;
+const FETCH_TIMEOUT_MS = 10000;
+
 const state = {
   selectedKey: 'formosa',
+  lastManualRefreshMs: 0,
+  isFetching: false,
   liveData: {
     stations: {},
     downstream: {},
-    forecasts: {},
     weather: {},
     lastSync: null,
     usedFallback: false
@@ -92,6 +96,7 @@ const state = {
 
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const fmt = (n, d = 2) => (Number.isFinite(n) ? n.toFixed(d) : '--');
+const isValidHeight = (v) => typeof v === 'number' && Number.isFinite(v) && v >= -5 && v <= 35;
 
 function formatShortTime(isoStr) {
   if (!isoStr) return '—';
@@ -108,38 +113,85 @@ function formatShortDate(isoStr) {
 function buildInaRange() {
   const now = new Date();
   const start = new Date(now.getTime() - 10 * 24 * 3600 * 1000);
-  const end = new Date(now.getTime() + 2 * 24 * 3600 * 1000);
+  const end = new Date(now.getTime() + 1 * 24 * 3600 * 1000);
   const iso = (d) => d.toISOString().slice(0, 19);
   return { start: iso(start), end: iso(end) };
+}
+
+async function fetchJsonSafe(url) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { cache: 'no-store', signal: ctrl.signal, credentials: 'omit' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function fetchInaSeries(seriesId, start, end) {
   if (!seriesId) return [];
   const url = `https://alerta.ina.gob.ar/a5/obs/puntual/series/${seriesId}/observaciones?timestart=${encodeURIComponent(start)}&timeend=${encodeURIComponent(end)}&format=json`;
-  const res = await fetch(url, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
+  const data = await fetchJsonSafe(url);
   if (!Array.isArray(data)) return [];
   return data
-    .filter((p) => typeof p.valor === 'number' && p.timestart)
+    .filter((p) => p && isValidHeight(p.valor) && typeof p.timestart === 'string' && !Number.isNaN(Date.parse(p.timestart)))
     .sort((a, b) => new Date(a.timestart) - new Date(b.timestart));
-}
-
-async function fetchInaForecast(calId) {
-  const url = `https://alerta.ina.gob.ar/a5/sim/calibrados/${calId}/corridas/last?includeProno=true&format=json`;
-  const res = await fetch(url, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
 }
 
 async function fetchWeather(lat, lon) {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,precipitation&hourly=precipitation_probability,precipitation&forecast_days=4&timezone=America/Argentina/Buenos_Aires`;
-  const res = await fetch(url, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+  return fetchJsonSafe(url);
 }
 
-function summarizeSeries(rhnObs, pnaObs, fallbackHeight, fallbackDeltaCm, fallbackTime) {
+function findReadingNear(series, targetMs, minAgeH, maxAgeH, latestMs) {
+  let best = null;
+  let bestDist = Infinity;
+  for (let i = series.length - 2; i >= 0; i--) {
+    const t = new Date(series[i].timestart).getTime();
+    const ageH = (latestMs - t) / 3600000;
+    if (ageH >= minAgeH && ageH <= maxAgeH) {
+      const dist = Math.abs(t - targetMs);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = series[i];
+      }
+    }
+  }
+  return best;
+}
+
+function classifyTrend(delta24Cm, delta72Cm) {
+  if (delta24Cm <= -3) {
+    return {
+      code: 'falling',
+      label: delta72Cm <= -10 ? 'BAJANTE SOSTENIDA' : 'EN BAJANTE',
+      css: 'trend-falling'
+    };
+  }
+  if (delta24Cm >= 3) {
+    return {
+      code: 'rising',
+      label: 'EN CRECIDA',
+      css: 'trend-rising'
+    };
+  }
+  if (delta72Cm <= -6) {
+    return {
+      code: 'falling',
+      label: 'ESTAC. (TRAS BAJANTE)',
+      css: 'trend-falling'
+    };
+  }
+  return {
+    code: 'steady',
+    label: 'ESTACIONARIO',
+    css: 'trend-steady'
+  };
+}
+
+function summarizeSeries(rhnObs, pnaObs, fallbackHeight, fallbackDeltaCm, fallbackDelta72Cm, fallbackTime) {
   const hasRhn = rhnObs && rhnObs.length > 0;
   const hasPna = pnaObs && pnaObs.length > 0;
 
@@ -164,29 +216,31 @@ function summarizeSeries(rhnObs, pnaObs, fallbackHeight, fallbackDeltaCm, fallba
   }
 
   if (!primary.length) {
-    return { current: fallbackHeight, delta24Cm: fallbackDeltaCm, timestamp: fallbackTime, sourceLabel, series: [], usedFallback: true };
+    const trend = classifyTrend(fallbackDeltaCm, fallbackDelta72Cm);
+    return {
+      current: fallbackHeight,
+      delta24Cm: fallbackDeltaCm,
+      delta72Cm: fallbackDelta72Cm,
+      trend,
+      timestamp: fallbackTime,
+      sourceLabel,
+      series: [],
+      usedFallback: true
+    };
   }
 
   const latest = primary[primary.length - 1];
   const latestMs = new Date(latest.timestart).getTime();
-  const targetPrevMs = latestMs - 24 * 3600 * 1000;
 
-  let bestPrev = null;
-  let bestDist = Infinity;
-  for (let i = primary.length - 2; i >= 0; i--) {
-    const t = new Date(primary[i].timestart).getTime();
-    const ageH = (latestMs - t) / 3600000;
-    if (ageH >= 6 && ageH <= 48) {
-      const dist = Math.abs(t - targetPrevMs);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestPrev = primary[i];
-      }
-    }
-  }
-  if (!bestPrev && primary.length >= 2) bestPrev = primary[primary.length - 2];
+  const prev24 = findReadingNear(primary, latestMs - 24 * 3600 * 1000, 6, 48, latestMs)
+    || (primary.length >= 2 ? primary[primary.length - 2] : null);
+  const delta24Cm = prev24 ? Math.round((latest.valor - prev24.valor) * 100) : 0;
 
-  const delta24Cm = bestPrev ? Math.round((latest.valor - bestPrev.valor) * 100) : 0;
+  // Para 72h preferimos la serie diaria PNA si la serie primaria horaria tiene menos de 3 días
+  const base72 = (hasPna && (latestMs - new Date(primary[0].timestart).getTime()) < 54 * 3600 * 1000) ? pnaObs : primary;
+  const prev72 = findReadingNear(base72, latestMs - 72 * 3600 * 1000, 48, 110, latestMs);
+  const delta72Cm = prev72 ? Math.round((latest.valor - prev72.valor) * 100) : delta24Cm;
+
   const chartObs = (hasPna ? pnaObs : primary).slice(-14).map((p) => ({ time: p.timestart, val: p.valor }));
   if (hasRhn && hasPna) {
     const lastPnaMs = new Date(pnaObs[pnaObs.length - 1].timestart).getTime();
@@ -197,24 +251,33 @@ function summarizeSeries(rhnObs, pnaObs, fallbackHeight, fallbackDeltaCm, fallba
     }
   }
 
-  return { current: latest.valor, delta24Cm, timestamp: latest.timestart, sourceLabel, series: chartObs, usedFallback: false };
+  return {
+    current: latest.valor,
+    delta24Cm,
+    delta72Cm,
+    trend: classifyTrend(delta24Cm, delta72Cm),
+    timestamp: latest.timestart,
+    sourceLabel,
+    series: chartObs,
+    usedFallback: false
+  };
 }
 
 function summarizeWeather(raw) {
   if (!raw || !raw.current || !raw.hourly) {
     return { temp: 32, humidity: 58, rainNow: 0, prob24: 20, rain24: 0, rain72: 0, usedFallback: true };
   }
-  const nowIso = raw.current.time;
-  const times = raw.hourly.time || [];
-  let startIdx = times.findIndex((t) => t >= nowIso.slice(0, 13));
+  const nowIso = String(raw.current.time || '');
+  const times = Array.isArray(raw.hourly.time) ? raw.hourly.time : [];
+  let startIdx = times.findIndex((t) => String(t) >= nowIso.slice(0, 13));
   if (startIdx < 0) startIdx = 0;
 
   let rain24 = 0;
   let rain72 = 0;
   let prob24 = 0;
   for (let i = startIdx; i < Math.min(times.length, startIdx + 72); i++) {
-    const p = Number(raw.hourly.precipitation[i] || 0);
-    const pr = Number(raw.hourly.precipitation_probability[i] || 0);
+    const p = clamp(Number(raw.hourly.precipitation[i] || 0), 0, 500);
+    const pr = clamp(Number(raw.hourly.precipitation_probability[i] || 0), 0, 100);
     if (i < startIdx + 24) {
       rain24 += p;
       if (pr > prob24) prob24 = pr;
@@ -223,9 +286,9 @@ function summarizeWeather(raw) {
   }
 
   return {
-    temp: raw.current.temperature_2m,
-    humidity: raw.current.relative_humidity_2m,
-    rainNow: raw.current.precipitation || 0,
+    temp: clamp(Number(raw.current.temperature_2m || 0), -20, 55),
+    humidity: clamp(Number(raw.current.relative_humidity_2m || 0), 0, 100),
+    rainNow: clamp(Number(raw.current.precipitation || 0), 0, 300),
     prob24,
     rain24: Number(rain24.toFixed(1)),
     rain72: Number(rain72.toFixed(1)),
@@ -233,9 +296,11 @@ function summarizeWeather(raw) {
   };
 }
 
-function computeFloodRisk({ stationCfg, height, delta24Cm, forecastPoints, cerritoHeight, corrientesHeight, weather }) {
+// Cálculo estrictamente basado en mediciones actuales y variación real observada (cero proyecciones)
+function computeFloodRisk({ stationCfg, height, delta24Cm, delta72Cm, cerritoHeight, corrientesHeight, weather }) {
   const { alert, evac, low } = stationCfg;
 
+  // 1. Altura actual vs. cotas oficiales (40%)
   let fAltura = 0;
   if (height > low && height < alert) {
     fAltura = ((height - low) / (alert - low)) * 38;
@@ -245,14 +310,17 @@ function computeFloodRisk({ stationCfg, height, delta24Cm, forecastPoints, cerri
     fAltura = 72 + Math.min(28, ((height - evac) / 1.8) * 28);
   }
 
-  let fTendencia = clamp(30 + delta24Cm * 2.2, 0, 100);
-  if (forecastPoints && forecastPoints.length) {
-    const maxMain = Math.max(...forecastPoints.map((p) => p.main));
-    const jump = maxMain - height;
-    if (jump > 0.1) fTendencia = Math.min(100, fTendencia + Math.min(35, jump * 40));
+  // 2. Tendencia real observada en 24h y 72h (20%) — baja explícitamente cuando el río está en bajante
+  let fTendencia = 30;
+  if (delta24Cm <= -3) {
+    fTendencia = clamp(24 + delta24Cm * 1.8 + (delta72Cm <= -10 ? -6 : 0), 0, 30);
+  } else if (delta24Cm >= 3) {
+    fTendencia = clamp(35 + delta24Cm * 2.4 + (delta72Cm >= 30 ? 12 : 0), 35, 100);
+  } else {
+    fTendencia = delta72Cm <= -6 ? 18 : 30;
   }
-  if (height >= evac && delta24Cm >= -2) fTendencia = Math.max(fTendencia, 58);
 
+  // 3. Efecto remanso en confluencia Paraná (20%)
   const corrAlert = 6.50;
   const corrEvac = 7.00;
   let fRemanso = 0;
@@ -268,25 +336,28 @@ function computeFloodRisk({ stationCfg, height, delta24Cm, forecastPoints, cerri
     fRemanso = Math.min(100, fRemanso + 10);
   }
 
+  // 4. Riesgo de lluvia actual/inmediata + drenaje (20%)
   const rawRain = (weather.rain24 / 60) * 65 + (weather.rain72 / 120) * 20 + (weather.prob24 / 100) * 15 + (weather.rainNow > 0 ? 12 : 0);
   let fLluvia = clamp(rawRain, 0, 100);
   if (height >= evac) fLluvia = clamp(Math.max(20, fLluvia * 1.6), 0, 100);
   else if (height >= alert) fLluvia = clamp(fLluvia * 1.35, 0, 100);
 
   let probability = Math.round(0.40 * fAltura + 0.20 * fTendencia + 0.20 * fRemanso + 0.20 * fLluvia);
+
   if (height >= evac + 0.50) probability = Math.max(probability, 76);
   else if (height >= evac) probability = Math.max(probability, 70);
   else if (height >= alert) probability = Math.max(probability, 40);
+
   probability = clamp(probability, 0, 100);
 
   let level = 'green';
   let label = 'NORMAL';
   if (probability >= 70) {
     level = 'red';
-    label = 'CRÍTICO · EVACUACIÓN';
+    label = delta24Cm <= -3 ? 'EVACUACIÓN · EN BAJANTE' : 'CRÍTICO · EVACUACIÓN';
   } else if (probability >= 35) {
     level = 'amber';
-    label = 'ALERTA';
+    label = delta24Cm <= -3 ? 'ALERTA · EN BAJANTE' : 'ALERTA';
   }
 
   return {
@@ -300,21 +371,12 @@ function computeFloodRisk({ stationCfg, height, delta24Cm, forecastPoints, cerri
   };
 }
 
-function renderHydroChart(cfg, obsSeries, forecastPoints, currentHeight) {
+// Gráfico estrictamente de mediciones reales observadas (sin proyección futura)
+function renderHydroChart(cfg, obsSeries, currentHeight) {
   const wrap = document.getElementById('hydroChartWrap');
-  const pronoMain = (forecastPoints || []).map((p) => ({
-    time: p.time,
-    val: p.main,
-    low: p.inferior ?? p.main,
-    high: p.superior ?? p.main
-  }));
+  const points = obsSeries.length ? obsSeries : [{ time: new Date().toISOString(), val: currentHeight }];
 
-  const allVals = [
-    cfg.alert, cfg.evac, currentHeight,
-    ...obsSeries.map((p) => p.val),
-    ...pronoMain.flatMap((p) => [p.low, p.high, p.val])
-  ].filter(Number.isFinite);
-
+  const allVals = [cfg.alert, cfg.evac, currentHeight, ...points.map((p) => p.val)].filter(Number.isFinite);
   const minY = Math.max(0, Math.floor(Math.min(...allVals) - 0.8));
   const maxY = Math.ceil(Math.max(...allVals) + 0.6);
 
@@ -324,8 +386,8 @@ function renderHydroChart(cfg, obsSeries, forecastPoints, currentHeight) {
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
 
-  const totalPoints = Math.max(2, obsSeries.length + pronoMain.length);
-  const xAt = (idx) => pad.left + (idx / (totalPoints - 1)) * plotW;
+  const denom = Math.max(1, points.length - 1);
+  const xAt = (idx) => pad.left + (idx / denom) * plotW;
   const yAt = (v) => pad.top + ((maxY - v) / (maxY - minY || 1)) * plotH;
 
   let grid = '';
@@ -346,54 +408,43 @@ function renderHydroChart(cfg, obsSeries, forecastPoints, currentHeight) {
   let obsPath = '';
   let obsDots = '';
   let labels = '';
-  obsSeries.forEach((pt, idx) => {
+  points.forEach((pt, idx) => {
     const x = xAt(idx);
     const y = yAt(pt.val);
     obsPath += (idx === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`);
-    obsDots += `<circle cx="${x}" cy="${y}" r="2.8" fill="#0f172a"><title>${formatShortTime(pt.time)}: ${pt.val.toFixed(2)} m</title></circle>`;
-    if (idx === 0 || idx === obsSeries.length - 1 || idx % 3 === 0) {
+    obsDots += `<circle cx="${x}" cy="${y}" r="3.2" fill="#0f172a"><title>${formatShortTime(pt.time)}: ${pt.val.toFixed(2)} m</title></circle>`;
+    if (idx === 0 || idx === points.length - 1 || idx % 2 === 0) {
       labels += `<text x="${x}" y="${H - 6}" text-anchor="middle" fill="#64748b" font-size="10" font-family="JetBrains Mono">${formatShortDate(pt.time)}</text>`;
     }
   });
-
-  let pronoBand = '';
-  let pronoPath = '';
-  let pronoDots = '';
-  if (pronoMain.length) {
-    const offset = Math.max(0, obsSeries.length - 1);
-    const topPts = [];
-    const botPts = [];
-    pronoMain.forEach((pt, i) => {
-      const x = xAt(offset + i);
-      topPts.push(`${x},${yAt(pt.high)}`);
-      botPts.unshift(`${x},${yAt(pt.low)}`);
-      pronoPath += (i === 0 ? `M ${x} ${yAt(pt.val)}` : ` L ${x} ${yAt(pt.val)}`);
-      pronoDots += `<circle cx="${x}" cy="${yAt(pt.val)}" r="2.8" fill="#7400df"><title>INA ${formatShortDate(pt.time)}: ${pt.val.toFixed(2)} m</title></circle>`;
-      if (i > 0 && (i === pronoMain.length - 1 || i % 3 === 0)) {
-        labels += `<text x="${x}" y="${H - 6}" text-anchor="middle" fill="#7400df" font-size="10" font-family="JetBrains Mono">${formatShortDate(pt.time)}</text>`;
-      }
-    });
-    pronoBand = `<polygon points="${topPts.concat(botPts).join(' ')}" fill="rgba(116,0,223,0.10)" />`;
-  }
 
   wrap.innerHTML = `
     <svg viewBox="0 0 ${W} ${H}">
       ${grid}
       ${thresholds}
-      ${pronoBand}
-      ${obsPath ? `<path d="${obsPath}" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"/>` : ''}
-      ${pronoPath ? `<path d="${pronoPath}" fill="none" stroke="#7400df" stroke-width="2" stroke-dasharray="4 3"/>` : ''}
+      ${obsPath ? `<path d="${obsPath}" fill="none" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>` : ''}
       ${obsDots}
-      ${pronoDots}
       ${labels}
     </svg>
   `;
 }
 
+function formatDeltaCm(cm) {
+  if (!Number.isFinite(cm)) return '—';
+  const sign = cm > 0 ? '+' : '';
+  return `${sign}${cm}cm`;
+}
+
 function render() {
   const cfg = STATIONS[state.selectedKey];
   const liveStation = state.liveData.stations[state.selectedKey] || {
-    current: cfg.fallbackHeight, delta24Cm: cfg.fallbackDeltaCm, timestamp: cfg.fallbackTime, sourceLabel: 'Respaldo', series: []
+    current: cfg.fallbackHeight,
+    delta24Cm: cfg.fallbackDelta24Cm,
+    delta72Cm: cfg.fallbackDelta72Cm,
+    trend: classifyTrend(cfg.fallbackDelta24Cm, cfg.fallbackDelta72Cm),
+    timestamp: cfg.fallbackTime,
+    sourceLabel: 'Respaldo',
+    series: []
   };
   const cerritoLive = state.liveData.stations.cerrito || { current: STATIONS.cerrito.fallbackHeight };
   const corrLive = state.liveData.downstream.corrientes || { current: DOWNSTREAM_STATIONS.corrientes.fallback };
@@ -401,16 +452,24 @@ function render() {
 
   const height = liveStation.current;
   const delta24Cm = liveStation.delta24Cm;
+  const delta72Cm = liveStation.delta72Cm;
   const corrientesHeight = corrLive.current;
   const cerritoHeight = cerritoLive.current;
 
-  const forecastPoints = state.liveData.forecasts[cfg.pronoSeriesId] || [];
-  const risk = computeFloodRisk({ stationCfg: cfg, height, delta24Cm, forecastPoints, cerritoHeight, corrientesHeight, weather });
+  const risk = computeFloodRisk({
+    stationCfg: cfg,
+    height,
+    delta24Cm,
+    delta72Cm,
+    cerritoHeight,
+    corrientesHeight,
+    weather
+  });
 
   document.body.setAttribute('data-alert', risk.level);
 
   document.getElementById('stripLabel').textContent = risk.label;
-  document.getElementById('stripSummary').textContent = `${cfg.name} · ${fmt(height)} m (Evac ${fmt(cfg.evac)} m) · ${risk.probability}%`;
+  document.getElementById('stripSummary').textContent = `${cfg.name} · ${fmt(height)} m (${formatDeltaCm(delta24Cm)}/24h) · ${risk.probability}%`;
   document.getElementById('modePill').textContent = state.liveData.usedFallback ? 'RESPALDO' : 'EN VIVO';
   document.getElementById('lastSync').textContent = state.liveData.lastSync ? formatShortTime(state.liveData.lastSync) : '—';
 
@@ -420,16 +479,19 @@ function render() {
   document.getElementById('factorRow').textContent = `H:${risk.fAltura} · T:${risk.fTendencia} · R:${risk.fRemanso} · L:${risk.fLluvia}`;
 
   document.getElementById('riverStationTitle').textContent = cfg.name.toUpperCase();
+  const trendPill = document.getElementById('trendPill');
+  trendPill.textContent = liveStation.trend.label;
+  trendPill.className = `trend-pill mono ${liveStation.trend.css}`;
+
   document.getElementById('riverSourceBadge').textContent = `${liveStation.sourceLabel} · ${formatShortTime(liveStation.timestamp)}`;
   document.getElementById('riverHeight').textContent = fmt(height);
   document.getElementById('thresholdFill').style.width = `${clamp((height / cfg.maxScale) * 100, 0, 100)}%`;
   document.getElementById('markerAlert').style.left = `${clamp((cfg.alert / cfg.maxScale) * 100, 0, 100)}%`;
   document.getElementById('markerEvac').style.left = `${clamp((cfg.evac / cfg.maxScale) * 100, 0, 100)}%`;
 
-  const sign = delta24Cm > 0 ? '+' : '';
-  document.getElementById('riverDelta24').textContent = `24h: ${sign}${delta24Cm}cm`;
+  document.getElementById('riverDelta24').textContent = `24h: ${formatDeltaCm(delta24Cm)}`;
+  document.getElementById('riverDelta72').textContent = `72h: ${formatDeltaCm(delta72Cm)}`;
   document.getElementById('labelThresholds').textContent = `A:${fmt(cfg.alert)} E:${fmt(cfg.evac)}`;
-  document.getElementById('riverForecastMax').textContent = forecastPoints.length ? `+7d: ${fmt(Math.max(...forecastPoints.map((p) => p.main)))}m` : '';
 
   document.getElementById('weatherCityTitle').textContent = `CLIMA · ${cfg.city.toUpperCase()}`;
   document.getElementById('wDrainage').textContent = height >= cfg.evac ? 'Drenaje bloqueado' : height >= cfg.alert ? 'Drenaje lento' : 'Drenaje libre';
@@ -453,27 +515,45 @@ function render() {
   ];
 
   const cWrap = document.getElementById('corridorNodes');
-  cWrap.innerHTML = nodes.map((n) => {
+  cWrap.replaceChildren();
+  nodes.forEach((n) => {
     const cls = n.h >= n.e ? 'c-red' : n.h >= n.a ? 'c-amber' : 'c-green';
-    const sel = n.key === state.selectedKey ? 'selected' : '';
-    return `
-      <div class="c-row ${sel}" ${n.pick ? `data-pick-station="${n.key}"` : ''}>
-        <div><span class="c-dot ${cls}"></span>${n.name}</div>
-        <span class="mono micro">E:${fmt(n.e, 1)}</span>
-        <strong class="mono">${fmt(n.h)} m</strong>
-      </div>
-    `;
-  }).join('');
-  cWrap.querySelectorAll('[data-pick-station]').forEach((el) => {
-    el.addEventListener('click', () => selectStation(el.getAttribute('data-pick-station')));
+    const row = document.createElement('div');
+    row.className = `c-row${n.key === state.selectedKey ? ' selected' : ''}`;
+    if (n.pick) {
+      row.setAttribute('data-pick-station', n.key);
+      row.addEventListener('click', () => selectStation(n.key));
+    }
+
+    const left = document.createElement('div');
+    const dot = document.createElement('span');
+    dot.className = `c-dot ${cls}`;
+    left.append(dot, document.createTextNode(n.name));
+
+    const mid = document.createElement('span');
+    mid.className = 'mono micro';
+    mid.textContent = `E:${fmt(n.e, 1)}`;
+
+    const val = document.createElement('strong');
+    val.className = 'mono';
+    val.textContent = `${fmt(n.h)} m`;
+
+    row.append(left, mid, val);
+    cWrap.appendChild(row);
   });
 
-  document.getElementById('hydroChartTitle').textContent = `${cfg.name.toUpperCase()} · SERIE + PRONÓSTICO INA`;
-  renderHydroChart(cfg, liveStation.series || [], forecastPoints, height);
+  document.getElementById('hydroChartTitle').textContent = `${cfg.name.toUpperCase()} · OBSERVADO (10 DÍAS)`;
+  renderHydroChart(cfg, liveStation.series || [], height);
 }
 
-async function loadAllData() {
+async function loadAllData(isManual = false) {
+  if (state.isFetching) return;
+  const nowMs = Date.now();
+  if (isManual && nowMs - state.lastManualRefreshMs < REFRESH_COOLDOWN_MS) return;
+  if (isManual) state.lastManualRefreshMs = nowMs;
+
   const btn = document.getElementById('refreshBtn');
+  state.isFetching = true;
   btn.disabled = true;
   const { start, end } = buildInaRange();
   let anyFallback = false;
@@ -486,7 +566,7 @@ async function loadAllData() {
             cfg.seriesRhn ? fetchInaSeries(cfg.seriesRhn, start, end).catch(() => []) : Promise.resolve([]),
             cfg.seriesPna ? fetchInaSeries(cfg.seriesPna, start, end).catch(() => []) : Promise.resolve([])
           ]);
-          const sum = summarizeSeries(rhn, pna, cfg.fallbackHeight, cfg.fallbackDeltaCm, cfg.fallbackTime);
+          const sum = summarizeSeries(rhn, pna, cfg.fallbackHeight, cfg.fallbackDelta24Cm, cfg.fallbackDelta72Cm, cfg.fallbackTime);
           if (sum.usedFallback) anyFallback = true;
           state.liveData.stations[cfg.key] = sum;
         } catch { anyFallback = true; }
@@ -494,26 +574,12 @@ async function loadAllData() {
       ...Object.entries(DOWNSTREAM_STATIONS).map(async ([k, cfg]) => {
         try {
           const obs = await fetchInaSeries(cfg.seriesId, start, end);
-          state.liveData.downstream[k] = summarizeSeries(obs, null, cfg.fallback, 0, null);
+          state.liveData.downstream[k] = summarizeSeries(obs, null, cfg.fallback, 0, 0, null);
         } catch {
           anyFallback = true;
-          state.liveData.downstream[k] = { current: cfg.fallback, delta24Cm: 0 };
+          state.liveData.downstream[k] = { current: cfg.fallback, delta24Cm: 0, delta72Cm: 0 };
         }
       }),
-      fetchInaForecast(312).then((data) => {
-        if (data && Array.isArray(data.series)) {
-          data.series.forEach((s) => {
-            const grouped = {};
-            (s.pronosticos || []).forEach((p) => {
-              if (!grouped[p.timestart]) grouped[p.timestart] = { time: p.timestart };
-              grouped[p.timestart][p.qualifier] = p.valor;
-            });
-            state.liveData.forecasts[s.series_id] = Object.values(grouped)
-              .filter((g) => Number.isFinite(g.main))
-              .sort((a, b) => new Date(a.time) - new Date(b.time));
-          });
-        }
-      }).catch(() => { anyFallback = true; }),
       ...Object.values(STATIONS).map(async (cfg) => {
         try {
           const raw = await fetchWeather(cfg.lat, cfg.lon);
@@ -526,7 +592,12 @@ async function loadAllData() {
     state.liveData.usedFallback = anyFallback;
     render();
   } finally {
-    btn.disabled = false;
+    state.isFetching = false;
+    if (isManual) {
+      setTimeout(() => { btn.disabled = false; }, REFRESH_COOLDOWN_MS);
+    } else {
+      btn.disabled = false;
+    }
   }
 }
 
@@ -545,10 +616,10 @@ function bindEvents() {
   document.querySelectorAll('.tab').forEach((b) => {
     b.addEventListener('click', () => selectStation(b.getAttribute('data-station')));
   });
-  document.getElementById('refreshBtn').addEventListener('click', loadAllData);
+  document.getElementById('refreshBtn').addEventListener('click', () => loadAllData(true));
 }
 
 bindEvents();
 render();
-loadAllData();
-setInterval(loadAllData, 5 * 60 * 1000);
+loadAllData(false);
+setInterval(() => loadAllData(false), 5 * 60 * 1000);
