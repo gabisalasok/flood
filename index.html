@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body data-alert="red">
+<body data-alert="red" data-view="a">
   <div class="state-strip" id="stateStrip" role="status" aria-live="polite">
     <div class="container strip-inner">
       <div class="strip-left">
@@ -31,7 +31,7 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <a href="https://instagram.com/gabisalasok" target="_blank" rel="noopener noreferrer" class="brand-link" title="Instagram @gabisalasok" aria-label="Gabriel Salas en Instagram (@gabisalasok)">
-        <img src="logo-gabriel-salas.svg" alt="Gabriel Salas — Diseño y Sistemas" class="brand-logo" />
+        <img src="logo-gabriel-salas-dark.svg" alt="Gabriel Salas — Diseño y Sistemas" class="brand-logo" />
       </a>
 
       <div class="controls">
@@ -42,81 +42,87 @@
           <button class="tab" data-station="bermejo" role="tab" aria-selected="false">Bermejo</button>
           <button class="tab" data-station="cerrito" role="tab" aria-selected="false">Cerrito</button>
         </nav>
+        <div class="view-switch" aria-label="Comparar propuestas visuales">
+          <a href="index.html" class="view-pill active">Vista A</a>
+          <a href="propuesta-b.html" class="view-pill">Vista B</a>
+        </div>
         <button class="icon-btn" id="refreshBtn" title="Actualizar datos oficiales (cooldown 15s)" aria-label="Actualizar datos oficiales">↻</button>
       </div>
     </div>
   </header>
 
   <main class="container main">
-    <section class="kpi-grid">
-      <article class="panel kpi-prob">
-        <div class="kpi-head">
-          <span class="label">RIESGO ACTUAL</span>
-          <span class="badge" id="stateChip">—</span>
-        </div>
-        <div class="prob-row">
-          <div class="prob-num mono" id="gaugePercent">--%</div>
-          <svg class="mini-ring" viewBox="0 0 120 70" aria-hidden="true">
-            <path d="M 12 60 A 48 48 0 0 1 108 60" fill="none" stroke="var(--track)" stroke-width="10" stroke-linecap="round"/>
-            <path id="gaugeArc" d="M 12 60 A 48 48 0 0 1 108 60" fill="none" stroke="var(--state)" stroke-width="10" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="150.8"/>
-          </svg>
-        </div>
-        <div class="sub-factors mono" id="factorRow">—</div>
-      </article>
-
-      <article class="panel">
+    <section class="stage-grid-a">
+      <!-- Izquierda: Columna Vertical de Altura del Río + Barras Verticales Diarias -->
+      <article class="panel panel-highlight">
         <div class="kpi-head">
           <span class="label" id="riverStationTitle">PUERTO FORMOSA</span>
-          <span class="trend-pill mono" id="trendPill">—</span>
+          <div class="head-badges">
+            <span class="trend-pill mono" id="trendPill">—</span>
+            <span class="badge" id="stateChip">—</span>
+          </div>
         </div>
-        <div class="val-line">
-          <div class="big-val"><span class="mono" id="riverHeight">--.--</span><small>m</small></div>
-          <span class="micro mono" id="riverSourceBadge">—</span>
-        </div>
+
         <p class="mirror-notice hidden" id="mirrorNotice"></p>
-        <div class="bar-track">
-          <div class="bar-fill" id="thresholdFill"></div>
-          <span class="mark mark-a" id="markerAlert"></span>
-          <span class="mark mark-e" id="markerEvac"></span>
-        </div>
-        <div class="meta-row mono">
-          <span id="riverDelta24">24h: —</span>
-          <span id="riverDelta72">72h: —</span>
-          <span id="labelThresholds">—</span>
+
+        <div class="vertical-river-layout">
+          <div class="river-column-box" id="riverColumnWrap" aria-label="Escala vertical de altura del río"></div>
+
+          <div class="river-readout-side">
+            <div>
+              <div class="big-val"><span class="mono" id="riverHeight">--.--</span><small>m</small></div>
+              <div class="micro mono" id="riverSourceBadge">—</div>
+            </div>
+
+            <div class="stat-chips">
+              <div class="stat-chip">
+                <span>RIESGO ACTUAL</span>
+                <strong id="riskScoreInline">--%</strong>
+              </div>
+              <div class="stat-chip">
+                <span>VARIACIÓN 24H / 72H</span>
+                <strong id="riverDeltas">-- / --</strong>
+              </div>
+              <div class="stat-chip">
+                <span>ALERTA / EVAC.</span>
+                <strong id="labelThresholds">-- / --</strong>
+              </div>
+              <div class="stat-chip">
+                <span>DRENAJE · REMANSO</span>
+                <strong id="wDrainage">--</strong>
+              </div>
+            </div>
+
+            <div class="daily-bars-wrap" id="dailyBarsWrap" aria-label="Alturas verticales observadas últimos días"></div>
+          </div>
         </div>
       </article>
 
-      <article class="panel">
+      <!-- Derecha: Rosetón Radial de Datos (Estilo Referencia) -->
+      <article class="panel petal-panel">
         <div class="kpi-head">
-          <span class="label" id="weatherCityTitle">CLIMA ACTUAL</span>
-          <span class="micro mono" id="wDrainage">—</span>
+          <span class="label" id="wheelTitle">ENTORNO HIDROMETEOROLÓGICO</span>
+          <span class="micro mono" id="weatherCityTitle">—</span>
         </div>
-        <div class="big-val"><span class="mono" id="wTemp">--</span><small>°C</small></div>
-        <div class="weather-pairs mono">
-          <div><span>Lluvia</span><strong id="wRainNow">--</strong></div>
-          <div><span>Prob 24h</span><strong id="wRainProb">--%</strong></div>
-          <div><span>24h / 72h</span><strong id="wRainSums">--</strong></div>
-          <div><span>Humedad</span><strong id="wHumidity">--%</strong></div>
+
+        <div class="petal-wrap" id="petalWheelWrap" aria-label="Gráfico radial de variables alrededor del río"></div>
+
+        <div class="petal-legend mono">
+          <span><i class="dot-swatch swatch-white"></i>Dato base</span>
+          <span><i class="dot-swatch swatch-yellow"></i>Alerta / Lluvia</span>
+          <span><i class="dot-swatch swatch-violet"></i>Remanso</span>
+          <span id="wheelRiskSummary">—</span>
         </div>
       </article>
     </section>
 
-    <section class="data-grid">
-      <article class="panel">
-        <div class="kpi-head">
-          <span class="label">CORREDOR PARAGUAY → PARANÁ</span>
-          <span class="micro mono" id="hydraulicSlope">—</span>
-        </div>
-        <div class="corridor-list" id="corridorNodes"></div>
-      </article>
-
-      <article class="panel">
-        <div class="kpi-head">
-          <span class="label" id="hydroChartTitle">OBSERVADO (10 DÍAS)</span>
-          <span class="micro mono">Observado real · Alerta · Evac</span>
-        </div>
-        <div class="chart-wrap" id="hydroChartWrap"></div>
-      </article>
+    <!-- Corredor horizontal compacto -->
+    <section class="panel">
+      <div class="kpi-head">
+        <span class="label">CORREDOR PARAGUAY → PARANÁ</span>
+        <span class="micro mono" id="hydraulicSlope">—</span>
+      </div>
+      <div class="corridor-strip" id="corridorNodes"></div>
     </section>
   </main>
 

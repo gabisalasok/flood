@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://alerta.ina.gob.ar https://api.open-meteo.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="robots" content="noai, noimageai" />
+  <title>Río Paraguay — Vista B · Monitor independiente con datos oficiales</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-alert="red" data-view="b">
+  <div class="state-strip" id="stateStrip" role="status" aria-live="polite">
+    <div class="container strip-inner">
+      <div class="strip-left">
+        <span class="dot-live" aria-hidden="true"></span>
+        <strong id="stripLabel">CARGANDO</strong>
+        <span class="mono" id="stripSummary">—</span>
+      </div>
+      <div class="strip-right mono">
+        <span id="modePill">EN VIVO</span>
+        <span id="lastSync">—</span>
+      </div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="https://instagram.com/gabisalasok" target="_blank" rel="noopener noreferrer" class="brand-link" title="Instagram @gabisalasok" aria-label="Gabriel Salas en Instagram (@gabisalasok)">
+        <img src="logo-gabriel-salas-dark.svg" alt="Gabriel Salas — Diseño y Sistemas" class="brand-logo" />
+      </a>
+
+      <div class="controls">
+        <nav class="tabs" role="tablist" aria-label="Estaciones">
+          <button class="tab active" data-station="formosa" role="tab" aria-selected="true">Formosa</button>
+          <button class="tab" data-station="alberdi" role="tab" aria-selected="false">Alberdi (PY)</button>
+          <button class="tab" data-station="pilcomayo" role="tab" aria-selected="false">Pilcomayo</button>
+          <button class="tab" data-station="bermejo" role="tab" aria-selected="false">Bermejo</button>
+          <button class="tab" data-station="cerrito" role="tab" aria-selected="false">Cerrito</button>
+        </nav>
+        <div class="view-switch" aria-label="Comparar propuestas visuales">
+          <a href="index.html" class="view-pill">Vista A</a>
+          <a href="propuesta-b.html" class="view-pill active">Vista B</a>
+        </div>
+        <button class="icon-btn" id="refreshBtn" title="Actualizar datos oficiales (cooldown 15s)" aria-label="Actualizar datos oficiales">↻</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main">
+    <section class="stage-grid-b">
+      <!-- Izquierda: Escala Fluvial Vertical Comparativa (7 columnas reales en metros) -->
+      <article class="panel panel-highlight">
+        <div class="kpi-head">
+          <span class="label">PERFIL VERTICAL DEL CORREDOR (METROS REALES)</span>
+          <span class="micro mono" id="hydraulicSlope">—</span>
+        </div>
+
+        <p class="mirror-notice hidden" id="mirrorNotice"></p>
+
+        <div class="basin-columns-wrap" id="basinColumnsWrap" aria-label="Columnas verticales de altura de todo el corredor"></div>
+
+        <div class="stat-chips stat-chips-4">
+          <div class="stat-chip">
+            <span id="riverStationTitle">PUERTO FORMOSA</span>
+            <strong id="riverHeight">--.-- m</strong>
+          </div>
+          <div class="stat-chip">
+            <span>MOVIMIENTO 24H / 72H</span>
+            <strong id="riverDeltas">-- / --</strong>
+          </div>
+          <div class="stat-chip">
+            <span>ALERTA / EVAC.</span>
+            <strong id="labelThresholds">-- / --</strong>
+          </div>
+          <div class="stat-chip">
+            <span>ESTADO · DRENAJE</span>
+            <strong id="wDrainage">--</strong>
+          </div>
+        </div>
+      </article>
+
+      <!-- Derecha: Rosetón Radial de Contexto + Estado -->
+      <div class="b-side-stack">
+        <article class="panel petal-panel">
+          <div class="kpi-head">
+            <span class="label" id="wheelTitle">ROSETÓN DE DATOS</span>
+            <div class="head-badges">
+              <span class="trend-pill mono" id="trendPill">—</span>
+              <span class="badge" id="stateChip">—</span>
+            </div>
+          </div>
+
+          <div class="petal-wrap" id="petalWheelWrap"></div>
+
+          <div class="petal-legend mono">
+            <span id="riverSourceBadge">—</span>
+            <span id="weatherCityTitle">—</span>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner mono">
+      <div class="sources">
+        <a href="informe.html" class="report-btn">Informe de Datos</a>
+        <a href="https://alerta.ina.gob.ar/pub/mapa" target="_blank" rel="noopener noreferrer">INA</a>
+        <a href="https://contenidosweb.prefecturanaval.gob.ar/alturas/" target="_blank" rel="noopener noreferrer">PNA</a>
+        <a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener noreferrer">SMN</a>
+        <a href="https://www.meteorologia.gov.py/hidrologia/" target="_blank" rel="noopener noreferrer">DMH</a>
+      </div>
+      <div class="emerg">
+        <a href="https://instagram.com/gabisalasok" target="_blank" rel="noopener noreferrer" class="ig-btn" title="Instagram @gabisalasok">Gabriel Salas</a>
+        <span>· 103 Defensa Civil · 106 Prefectura · 911</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
