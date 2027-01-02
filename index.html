@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body data-alert="red" data-view="a">
+<body data-alert="red" data-view="b">
   <div class="state-strip" id="stateStrip" role="status" aria-live="polite">
     <div class="container strip-inner">
       <div class="strip-left">
@@ -35,94 +35,72 @@
       </a>
 
       <div class="controls">
-        <nav class="tabs" role="tablist" aria-label="Estaciones">
+        <nav class="tabs" role="tablist" aria-label="Localidades y estaciones">
           <button class="tab active" data-station="formosa" role="tab" aria-selected="true">Formosa</button>
+          <button class="tab" data-station="clorinda" role="tab" aria-selected="false">Clorinda</button>
+          <button class="tab" data-station="herradura" role="tab" aria-selected="false">Herradura</button>
           <button class="tab" data-station="alberdi" role="tab" aria-selected="false">Alberdi (PY)</button>
           <button class="tab" data-station="pilcomayo" role="tab" aria-selected="false">Pilcomayo</button>
           <button class="tab" data-station="bermejo" role="tab" aria-selected="false">Bermejo</button>
           <button class="tab" data-station="cerrito" role="tab" aria-selected="false">Cerrito</button>
         </nav>
-        <div class="view-switch" aria-label="Comparar propuestas visuales">
-          <a href="index.html" class="view-pill active">Vista A</a>
-          <a href="propuesta-b.html" class="view-pill">Vista B</a>
-        </div>
         <button class="icon-btn" id="refreshBtn" title="Actualizar datos oficiales (cooldown 15s)" aria-label="Actualizar datos oficiales">↻</button>
       </div>
     </div>
   </header>
 
   <main class="container main">
-    <section class="stage-grid-a">
-      <!-- Izquierda: Columna Vertical de Altura del Río + Barras Verticales Diarias -->
+    <section class="stage-grid-b">
+      <!-- Izquierda: Perfil Vertical del Corredor (Columnas reales en metros) -->
       <article class="panel panel-highlight">
         <div class="kpi-head">
-          <span class="label" id="riverStationTitle">PUERTO FORMOSA</span>
-          <div class="head-badges">
-            <span class="trend-pill mono" id="trendPill">—</span>
-            <span class="badge" id="stateChip">—</span>
-          </div>
+          <span class="label">PERFIL VERTICAL DEL CORREDOR (METROS REALES)</span>
+          <span class="micro mono" id="hydraulicSlope">—</span>
         </div>
 
         <p class="mirror-notice hidden" id="mirrorNotice"></p>
 
-        <div class="vertical-river-layout">
-          <div class="river-column-box" id="riverColumnWrap" aria-label="Escala vertical de altura del río"></div>
+        <div class="basin-columns-wrap" id="basinColumnsWrap" aria-label="Columnas verticales de altura de todo el corredor"></div>
 
-          <div class="river-readout-side">
-            <div>
-              <div class="big-val"><span class="mono" id="riverHeight">--.--</span><small>m</small></div>
-              <div class="micro mono" id="riverSourceBadge">—</div>
-            </div>
-
-            <div class="stat-chips">
-              <div class="stat-chip">
-                <span>RIESGO ACTUAL</span>
-                <strong id="riskScoreInline">--%</strong>
-              </div>
-              <div class="stat-chip">
-                <span>VARIACIÓN 24H / 72H</span>
-                <strong id="riverDeltas">-- / --</strong>
-              </div>
-              <div class="stat-chip">
-                <span>ALERTA / EVAC.</span>
-                <strong id="labelThresholds">-- / --</strong>
-              </div>
-              <div class="stat-chip">
-                <span>DRENAJE · REMANSO</span>
-                <strong id="wDrainage">--</strong>
-              </div>
-            </div>
-
-            <div class="daily-bars-wrap" id="dailyBarsWrap" aria-label="Alturas verticales observadas últimos días"></div>
+        <div class="stat-chips stat-chips-4">
+          <div class="stat-chip">
+            <span id="riverStationTitle">PUERTO FORMOSA</span>
+            <strong id="riverHeight">--.-- m</strong>
+          </div>
+          <div class="stat-chip">
+            <span>MOVIMIENTO 24H / 72H</span>
+            <strong id="riverDeltas">-- / --</strong>
+          </div>
+          <div class="stat-chip">
+            <span>ALERTA / EVAC.</span>
+            <strong id="labelThresholds">-- / --</strong>
+          </div>
+          <div class="stat-chip">
+            <span>ESTADO · DRENAJE</span>
+            <strong id="wDrainage">--</strong>
           </div>
         </div>
       </article>
 
-      <!-- Derecha: Rosetón Radial de Datos (Estilo Referencia) -->
-      <article class="panel petal-panel">
-        <div class="kpi-head">
-          <span class="label" id="wheelTitle">ENTORNO HIDROMETEOROLÓGICO</span>
-          <span class="micro mono" id="weatherCityTitle">—</span>
-        </div>
+      <!-- Derecha: Rosetón Radial de Datos alrededor del río -->
+      <div class="b-side-stack">
+        <article class="panel petal-panel">
+          <div class="kpi-head">
+            <span class="label" id="wheelTitle">ROSETÓN DE DATOS</span>
+            <div class="head-badges">
+              <span class="trend-pill mono" id="trendPill">—</span>
+              <span class="badge" id="stateChip">—</span>
+            </div>
+          </div>
 
-        <div class="petal-wrap" id="petalWheelWrap" aria-label="Gráfico radial de variables alrededor del río"></div>
+          <div class="petal-wrap" id="petalWheelWrap" aria-label="Gráfico radial de variables alrededor del río"></div>
 
-        <div class="petal-legend mono">
-          <span><i class="dot-swatch swatch-white"></i>Dato base</span>
-          <span><i class="dot-swatch swatch-yellow"></i>Alerta / Lluvia</span>
-          <span><i class="dot-swatch swatch-violet"></i>Remanso</span>
-          <span id="wheelRiskSummary">—</span>
-        </div>
-      </article>
-    </section>
-
-    <!-- Corredor horizontal compacto -->
-    <section class="panel">
-      <div class="kpi-head">
-        <span class="label">CORREDOR PARAGUAY → PARANÁ</span>
-        <span class="micro mono" id="hydraulicSlope">—</span>
+          <div class="petal-legend mono">
+            <span id="riverSourceBadge">—</span>
+            <span id="weatherCityTitle">—</span>
+          </div>
+        </article>
       </div>
-      <div class="corridor-strip" id="corridorNodes"></div>
     </section>
   </main>
 

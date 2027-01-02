@@ -1,6 +1,6 @@
 # HIDROMET · Río Paraguay
 
-Monitor independiente con datos oficiales en tiempo real para el corredor del **Río Paraguay** (Puerto Formosa, Alberdi PY como referencia tomada de Formosa, Puerto Pilcomayo, Puerto Bermejo e Isla del Cerrito) y su confluencia con el **Río Paraná** (Corrientes).
+Monitor independiente con datos oficiales en tiempo real para el corredor del **Río Paraguay** (Puerto Formosa, Clorinda, Herradura, Alberdi PY, Puerto Pilcomayo, Puerto Bermejo e Isla del Cerrito) y su confluencia con el **Río Paraná** (Corrientes).
 
 ## Criterio de datos
 - **Solo mediciones reales observadas**: sin proyecciones futuras ni simuladores manuales.

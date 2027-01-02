@@ -35,7 +35,7 @@
       <section>
         <h2 class="report-h2">1. Qué es esta aplicación</h2>
         <p class="report-p">
-          Es un monitor hidrometeorológico independiente, público y en tiempo real basado en datos oficiales que reúne el nivel observado del <strong>Río Paraguay</strong> y las condiciones de lluvia para <strong>Puerto Formosa</strong>, <strong>Alberdi (Paraguay)</strong>, <strong>Puerto Pilcomayo</strong>, <strong>Puerto Bermejo</strong> e <strong>Isla del Cerrito</strong>, junto con la referencia de descarga en el <strong>Río Paraná (Corrientes)</strong>.
+          Es un monitor hidrometeorológico independiente, público y en tiempo real basado en datos oficiales que reúne el nivel observado del <strong>Río Paraguay</strong> y las condiciones de lluvia para <strong>Puerto Formosa</strong>, <strong>Clorinda</strong>, <strong>Herradura</strong>, <strong>Alberdi (Paraguay)</strong>, <strong>Puerto Pilcomayo</strong>, <strong>Puerto Bermejo</strong> e <strong>Isla del Cerrito</strong>, junto con la referencia de descarga en el <strong>Río Paraná (Corrientes)</strong>.
         </p>
       </section>
 
@@ -52,8 +52,8 @@
       <section>
         <h2 class="report-h2">3. Cómo toma la información</h2>
         <ul class="report-ul">
-          <li><strong>INA · API A5 (RHN y PNA):</strong> al abrir la web y cada 5 minutos consulta telemetría horaria automática (RHN/SSRH) y escalas oficiales de Prefectura Naval Argentina.</li>
-          <li><strong>Alberdi (PY):</strong> utiliza las cotas oficiales de <strong>DMH–DINAC</strong> (Alerta 6.00 m / Evacuación 7.00 m) y la referencia directa del tramo espejo frente a Puerto Formosa, dado que la red DINAC en INA tiene acceso restringido (<code>public: false</code>), junto con clima local en vivo.</li>
+          <li><strong>INA · API A5 (RHN y PNA):</strong> al abrir la web y cada 5 minutos consulta telemetría horaria automática (RHN/SSRH) y escalas oficiales de Prefectura Naval Argentina (incluidos Pto. Formosa <code>6951</code>, Pto. Pilcomayo/Clorinda <code>6950</code> e Isla del Cerrito <code>34035</code>).</li>
+          <li><strong>Alberdi (PY) y Herradura (AR):</strong> utilizan la referencia directa de Puerto Formosa junto con su clima local en vivo, ya que ni DMH–DINAC ni SSRH La Herradura (<code>2043</code>) exponen series abiertas en INA.</li>
           <li><strong>Open-Meteo:</strong> obtiene temperatura, humedad, lluvia actual y acumulado previsto a 24 h y 72 h para las coordenadas de cada localidad.</li>
         </ul>
       </section>

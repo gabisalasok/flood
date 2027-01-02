@@ -19,6 +19,44 @@ const STATIONS = {
     fallbackDelta72Cm: 28,
     fallbackTime: '2027-01-01T23:00:00.000Z'
   },
+  clorinda: {
+    key: 'clorinda',
+    name: 'Clorinda',
+    city: 'Clorinda (AR)',
+    lat: -25.2847,
+    lon: -57.7186,
+    alert: 5.35,
+    evac: 6.00,
+    low: 1.00,
+    maxScale: 12.5,
+    seriesRhn: null,
+    seriesPna: null,
+    mirrorStation: 'pilcomayo',
+    mirrorNote: 'Altura tomada del hidrómetro en Puerto Pilcomayo (INA · RHN 6950) frente a Clorinda; clima local de Clorinda en vivo.',
+    fallbackHeight: 9.80,
+    fallbackDelta24Cm: 3,
+    fallbackDelta72Cm: 14,
+    fallbackTime: '2027-01-02T03:00:00.000Z'
+  },
+  herradura: {
+    key: 'herradura',
+    name: 'Herradura',
+    city: 'Herradura (AR)',
+    lat: -26.5366,
+    lon: -58.2297,
+    alert: 7.80,
+    evac: 8.30,
+    low: 1.60,
+    maxScale: 12.5,
+    seriesRhn: null,
+    seriesPna: null,
+    mirrorStation: 'formosa',
+    mirrorNote: 'Altura de referencia tomada de Puerto Formosa (INA · RHN). Estación SSRH La Herradura (2043) sin feed abierto; clima local de Herradura en vivo.',
+    fallbackHeight: 10.87,
+    fallbackDelta24Cm: 6,
+    fallbackDelta72Cm: 28,
+    fallbackTime: '2027-01-01T23:00:00.000Z'
+  },
   alberdi: {
     key: 'alberdi',
     name: 'Alberdi (PY)',
@@ -41,19 +79,19 @@ const STATIONS = {
   pilcomayo: {
     key: 'pilcomayo',
     name: 'Puerto Pilcomayo',
-    city: 'Clorinda (AR)',
-    lat: -25.2847,
-    lon: -57.7186,
+    city: 'Pto. Pilcomayo (AR)',
+    lat: -25.3667,
+    lon: -57.6500,
     alert: 5.35,
     evac: 6.00,
     low: 1.00,
-    maxScale: 12.0,
-    seriesRhn: null,
+    maxScale: 12.5,
+    seriesRhn: 6950,
     seriesPna: 55,
-    fallbackHeight: 9.71,
+    fallbackHeight: 9.80,
     fallbackDelta24Cm: 3,
     fallbackDelta72Cm: 14,
-    fallbackTime: '2026-12-31T03:00:00.000Z'
+    fallbackTime: '2027-01-02T03:00:00.000Z'
   },
   bermejo: {
     key: 'bermejo',
@@ -122,11 +160,6 @@ function formatShortTime(isoStr) {
   const d = new Date(isoStr);
   if (Number.isNaN(d.getTime())) return '—';
   return d.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
-}
-
-function formatShortDate(isoStr) {
-  const d = new Date(isoStr);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
 }
 
 function formatDeltaCm(cm) {
@@ -236,7 +269,6 @@ function summarizeSeries(rhnObs, pnaObs, fallbackHeight, fallbackDeltaCm, fallba
       trend: classifyTrend(fallbackDeltaCm, fallbackDelta72Cm),
       timestamp: fallbackTime,
       sourceLabel,
-      series: [],
       usedFallback: true
     };
   }
@@ -252,16 +284,6 @@ function summarizeSeries(rhnObs, pnaObs, fallbackHeight, fallbackDeltaCm, fallba
   const prev72 = findReadingNear(base72, latestMs - 72 * 3600 * 1000, 48, 110, latestMs);
   const delta72Cm = prev72 ? Math.round((latest.valor - prev72.valor) * 100) : delta24Cm;
 
-  const chartObs = (hasPna ? pnaObs : primary).slice(-9).map((p) => ({ time: p.timestart, val: p.valor }));
-  if (hasRhn && hasPna) {
-    const lastPnaMs = new Date(pnaObs[pnaObs.length - 1].timestart).getTime();
-    const extraRhn = rhnObs.filter((p) => new Date(p.timestart).getTime() > lastPnaMs);
-    if (extraRhn.length) {
-      const lp = extraRhn[extraRhn.length - 1];
-      chartObs.push({ time: lp.timestart, val: lp.valor });
-    }
-  }
-
   return {
     current: latest.valor,
     delta24Cm,
@@ -269,7 +291,6 @@ function summarizeSeries(rhnObs, pnaObs, fallbackHeight, fallbackDeltaCm, fallba
     trend: classifyTrend(delta24Cm, delta72Cm),
     timestamp: latest.timestart,
     sourceLabel,
-    series: chartObs.slice(-9),
     usedFallback: false
   };
 }
@@ -359,7 +380,6 @@ function computeFloodRisk({ stationCfg, height, delta24Cm, delta72Cm, cerritoHei
 
   probability = clamp(probability, 0, 100);
 
-  // Umbrales: Verde <= 60%, Amarillo-Anaranjado #ffab30 <= 80%, Rojo > 80% (y siempre Rojo si altura >= evac)
   let level = 'green';
   let label = 'NORMAL';
   if (height >= evac || probability > 80) {
@@ -381,13 +401,10 @@ function computeFloodRisk({ stationCfg, height, delta24Cm, delta72Cm, cerritoHei
   };
 }
 
-// Geometría orgánica de pétalos redondeados inspirada en la imagen de referencia
 function buildRoundedPetalPath(cx, cy, rIn, rOut, aStart, aEnd, corner = 11) {
   const span = aEnd - aStart;
-  const rMid = (rIn + rOut) / 2;
   const cIn = Math.min(corner, (rOut - rIn) * 0.35, (rIn * span) * 0.42);
   const cOut = Math.min(corner, (rOut - rIn) * 0.35, (rOut * span) * 0.42);
-
   const pt = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
 
   const aInPad = cIn / Math.max(12, rIn);
@@ -471,119 +488,14 @@ function renderPetalWheel(wrapEl, items) {
   `;
 }
 
-// Columna vertical ilustrativa de altura real del río (Propuesta A)
-function renderRiverColumn(cfg, height, risk) {
-  const wrap = document.getElementById('riverColumnWrap');
-  if (!wrap) return;
-
-  const W = 176;
-  const H = 310;
-  const colX = 64;
-  const colW = 68;
-  const topY = 18;
-  const botY = 286;
-  const colH = botY - topY;
-  const maxM = cfg.maxScale;
-
-  const yForM = (m) => botY - clamp(m / maxM, 0, 1) * colH;
-  const waterY = yForM(height);
-  const alertY = yForM(cfg.alert);
-  const evacY = yForM(cfg.evac);
-  const waterColor = risk.level === 'red' ? '#ef4444' : risk.level === 'amber' ? '#ffab30' : '#22c55e';
-
-  let ticks = '';
-  for (let m = 0; m <= Math.floor(maxM); m += 2) {
-    const y = yForM(m);
-    ticks += `<line x1="${colX - 8}" y1="${y}" x2="${colX}" y2="${y}" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>`;
-    ticks += `<text x="${colX - 12}" y="${y + 3.5}" text-anchor="end" fill="#a6abb6" font-family="JetBrains Mono" font-size="10">${m}m</text>`;
-  }
-
-  wrap.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Altura vertical del río en metros">
-      <defs>
-        <clipPath id="colClip">
-          <rect x="${colX}" y="${topY}" width="${colW}" height="${colH}" rx="12"/>
-        </clipPath>
-      </defs>
-      ${ticks}
-      <!-- Contenedor columna ceniza -->
-      <rect x="${colX}" y="${topY}" width="${colW}" height="${colH}" rx="12" fill="#32353b" stroke="rgba(255,255,255,0.12)" stroke-width="1.2"/>
-      <!-- Agua vertical desde la base hasta la altura real -->
-      <g clip-path="url(#colClip)">
-        <rect x="${colX}" y="${waterY}" width="${colW}" height="${botY - waterY + 4}" fill="${waterColor}" opacity="0.88"/>
-        <rect x="${colX}" y="${waterY}" width="${colW}" height="4" fill="#ffffff" opacity="0.85"/>
-      </g>
-      <!-- Líneas de corte Alerta y Evacuación -->
-      <line x1="${colX - 4}" y1="${alertY}" x2="${colX + colW + 4}" y2="${alertY}" stroke="#ffab30" stroke-width="1.8" stroke-dasharray="4 3"/>
-      <text x="${colX + colW + 7}" y="${alertY + 3.5}" fill="#ffab30" font-family="JetBrains Mono" font-size="9.5" font-weight="700">A ${cfg.alert.toFixed(1)}</text>
-
-      <line x1="${colX - 4}" y1="${evacY}" x2="${colX + colW + 4}" y2="${evacY}" stroke="#ef4444" stroke-width="1.8" stroke-dasharray="4 3"/>
-      <text x="${colX + colW + 7}" y="${evacY + 3.5}" fill="#ef4444" font-family="JetBrains Mono" font-size="9.5" font-weight="700">E ${cfg.evac.toFixed(1)}</text>
-
-      <!-- Etiqueta vertical sobre el nivel del agua -->
-      <text x="${colX + colW / 2}" y="${Math.min(botY - 12, waterY + 20)}" text-anchor="middle" fill="${risk.level === 'amber' ? '#1a1200' : '#ffffff'}" font-family="Space Grotesk" font-size="13" font-weight="700">${fmt(height)}m</text>
-      <text x="${colX + colW / 2}" y="${H - 4}" text-anchor="middle" fill="#a6abb6" font-family="JetBrains Mono" font-size="9.5">ESCALA REAL</text>
-    </svg>
-  `;
-}
-
-// Barras verticales diarias (reemplaza línea horizontal para respetar lectura vertical de altura)
-function renderDailyVerticalBars(cfg, series, currentHeight) {
-  const wrap = document.getElementById('dailyBarsWrap');
-  if (!wrap) return;
-
-  const points = series.length ? series : [{ time: new Date().toISOString(), val: currentHeight }];
-  const W = 360;
-  const H = 124;
-  const pad = { top: 14, right: 8, bottom: 22, left: 32 };
-  const plotW = W - pad.left - pad.right;
-  const plotH = H - pad.top - pad.bottom;
-
-  const maxM = cfg.maxScale;
-  const minM = Math.max(0, Math.floor(Math.min(cfg.alert - 1.5, ...points.map((p) => p.val)) - 0.5));
-  const yFor = (v) => pad.top + ((maxM - v) / (maxM - minM || 1)) * plotH;
-
-  const slotW = plotW / Math.max(1, points.length);
-  const barW = Math.min(22, Math.max(10, slotW * 0.58));
-
-  let bars = '';
-  let labels = '';
-  points.forEach((pt, i) => {
-    const cx = pad.left + slotW * i + slotW / 2;
-    const x = cx - barW / 2;
-    const yTop = yFor(pt.val);
-    const barH = Math.max(4, pad.top + plotH - yTop);
-    const color = pt.val >= cfg.evac ? '#ef4444' : pt.val >= cfg.alert ? '#ffab30' : '#ffffff';
-    const isLast = i === points.length - 1;
-    bars += `<rect x="${x.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="4" fill="${color}" opacity="${isLast ? 1 : 0.68}" stroke="${isLast ? '#7400df' : 'none'}" stroke-width="1.5"><title>${formatShortTime(pt.time)}: ${pt.val.toFixed(2)} m</title></rect>`;
-    if (i === 0 || isLast || i % 2 === 0) {
-      labels += `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="#a6abb6" font-family="JetBrains Mono" font-size="9">${formatShortDate(pt.time)}</text>`;
-    }
-  });
-
-  const yAlert = yFor(cfg.alert);
-  const yEvac = yFor(cfg.evac);
-
-  wrap.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Alturas verticales observadas por día">
-      <line x1="${pad.left}" y1="${yAlert}" x2="${W - pad.right}" y2="${yAlert}" stroke="#ffab30" stroke-width="1" stroke-dasharray="3 3"/>
-      <line x1="${pad.left}" y1="${yEvac}" x2="${W - pad.right}" y2="${yEvac}" stroke="#ef4444" stroke-width="1" stroke-dasharray="3 3"/>
-      <text x="${pad.left - 4}" y="${pad.top + 8}" text-anchor="end" fill="#a6abb6" font-family="JetBrains Mono" font-size="9">${maxM.toFixed(0)}m</text>
-      <text x="${pad.left - 4}" y="${pad.top + plotH}" text-anchor="end" fill="#a6abb6" font-family="JetBrains Mono" font-size="9">${minM.toFixed(0)}m</text>
-      ${bars}
-      ${labels}
-    </svg>
-  `;
-}
-
-// Propuesta B: 7 columnas verticales comparativas del corredor completo en metros reales
+// Columnas verticales comparativas de todo el corredor en metros reales (9 puntos)
 function renderBasinColumns(nodes, selectedKey) {
   const wrap = document.getElementById('basinColumnsWrap');
   if (!wrap) return;
 
-  const W = 640;
-  const H = 330;
-  const pad = { top: 24, right: 16, bottom: 52, left: 38 };
+  const W = 740;
+  const H = 336;
+  const pad = { top: 24, right: 14, bottom: 52, left: 38 };
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
   const maxM = 12.5;
@@ -598,7 +510,7 @@ function renderBasinColumns(nodes, selectedKey) {
   }
 
   const slot = plotW / nodes.length;
-  const colW = 46;
+  const colW = 42;
   let cols = '';
 
   nodes.forEach((n, i) => {
@@ -618,9 +530,9 @@ function renderBasinColumns(nodes, selectedKey) {
         <rect x="${x + 2}" y="${yWater}" width="${colW - 4}" height="${Math.max(4, pad.top + plotH - yWater - 2)}" rx="8" fill="${fill}" opacity="0.9"/>
         <line x1="${x - 3}" y1="${yAlert}" x2="${x + colW + 3}" y2="${yAlert}" stroke="#ffab30" stroke-width="1.5" stroke-dasharray="3 2"/>
         <line x1="${x - 3}" y1="${yEvac}" x2="${x + colW + 3}" y2="${yEvac}" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="3 2"/>
-        <text x="${cx}" y="${Math.max(14, yWater - 7)}" text-anchor="middle" fill="#ffffff" font-family="Space Grotesk" font-size="12" font-weight="700">${fmt(n.h)}</text>
-        <text x="${cx}" y="${pad.top + plotH + 16}" text-anchor="middle" fill="${isSel ? '#ffab30' : '#ffffff'}" font-family="Inter" font-size="10.5" font-weight="700">${n.short}</text>
-        <text x="${cx}" y="${pad.top + plotH + 30}" text-anchor="middle" fill="#a6abb6" font-family="JetBrains Mono" font-size="9">E:${fmt(n.e, 1)}m</text>
+        <text x="${cx}" y="${Math.max(14, yWater - 7)}" text-anchor="middle" fill="#ffffff" font-family="Space Grotesk" font-size="11.5" font-weight="700">${fmt(n.h)}</text>
+        <text x="${cx}" y="${pad.top + plotH + 16}" text-anchor="middle" fill="${isSel ? '#ffab30' : '#ffffff'}" font-family="Inter" font-size="10" font-weight="700">${n.short}</text>
+        <text x="${cx}" y="${pad.top + plotH + 30}" text-anchor="middle" fill="#a6abb6" font-family="JetBrains Mono" font-size="8.5">E:${fmt(n.e, 1)}m</text>
       </g>
     `;
   });
@@ -643,7 +555,8 @@ function getStationSummary(key) {
   if (direct) return direct;
   if (cfg.mirrorStation && state.liveData.stations[cfg.mirrorStation]) {
     const m = state.liveData.stations[cfg.mirrorStation];
-    return { ...m, sourceLabel: `Ref. Formosa (${m.sourceLabel})` };
+    const refName = STATIONS[cfg.mirrorStation].name.replace('Puerto ', 'Pto. ');
+    return { ...m, sourceLabel: `Ref. ${refName} (${m.sourceLabel})` };
   }
   return {
     current: cfg.fallbackHeight,
@@ -651,8 +564,7 @@ function getStationSummary(key) {
     delta72Cm: cfg.fallbackDelta72Cm,
     trend: classifyTrend(cfg.fallbackDelta24Cm, cfg.fallbackDelta72Cm),
     timestamp: cfg.fallbackTime,
-    sourceLabel: 'Respaldo',
-    series: []
+    sourceLabel: 'Respaldo'
   };
 }
 
@@ -703,32 +615,14 @@ function render() {
     }
   }
 
-  const hEl = document.getElementById('riverHeight');
-  if (hEl) hEl.textContent = document.body.getAttribute('data-view') === 'b' ? `${fmt(height)} m` : fmt(height);
-
-  const srcEl = document.getElementById('riverSourceBadge');
-  if (srcEl) srcEl.textContent = `${liveStation.sourceLabel} · ${formatShortTime(liveStation.timestamp)}`;
-
-  const riskInline = document.getElementById('riskScoreInline');
-  if (riskInline) riskInline.textContent = `${risk.probability}%`;
-
-  const deltasEl = document.getElementById('riverDeltas');
-  if (deltasEl) deltasEl.textContent = `${formatDeltaCm(delta24Cm)} / ${formatDeltaCm(delta72Cm)}`;
-
-  const threshEl = document.getElementById('labelThresholds');
-  if (threshEl) threshEl.textContent = `${fmt(cfg.alert)} / ${fmt(cfg.evac)} m`;
-
-  const drainEl = document.getElementById('wDrainage');
-  if (drainEl) drainEl.textContent = height >= cfg.evac ? 'Bloqueado' : height >= cfg.alert ? 'Lento' : 'Libre';
-
-  const wCityEl = document.getElementById('weatherCityTitle');
-  if (wCityEl) wCityEl.textContent = `${cfg.city} · ${Math.round(weather.temp)}°C`;
+  document.getElementById('riverHeight').textContent = `${fmt(height)} m`;
+  document.getElementById('riverSourceBadge').textContent = `${liveStation.sourceLabel} · ${formatShortTime(liveStation.timestamp)}`;
+  document.getElementById('riverDeltas').textContent = `${formatDeltaCm(delta24Cm)} / ${formatDeltaCm(delta72Cm)}`;
+  document.getElementById('labelThresholds').textContent = `${fmt(cfg.alert)} / ${fmt(cfg.evac)} m`;
+  document.getElementById('wDrainage').textContent = height >= cfg.evac ? 'Bloqueado' : height >= cfg.alert ? 'Lento' : 'Libre';
+  document.getElementById('weatherCityTitle').textContent = `${cfg.city} · ${Math.round(weather.temp)}°C`;
 
   const riskColor = risk.level === 'red' ? '#ef4444' : risk.level === 'amber' ? '#ffab30' : '#22c55e';
-  const wheelSummary = document.getElementById('wheelRiskSummary');
-  if (wheelSummary) wheelSummary.textContent = `Riesgo ${risk.probability}%`;
-
-  // Datos alrededor del río en el rosetón de pétalos
   const petalItems = [
     { label: 'Riesgo', value: `${risk.probability}%`, pct: risk.probability / 100, color: riskColor },
     { label: 'Altura', value: `${fmt(height)}m`, pct: height / cfg.maxScale, color: '#ffffff' },
@@ -741,58 +635,27 @@ function render() {
   ];
 
   renderPetalWheel(document.getElementById('petalWheelWrap'), petalItems);
-  renderRiverColumn(cfg, height, risk);
-  renderDailyVerticalBars(cfg, liveStation.series || [], height);
 
   const formosaS = getStationSummary('formosa');
   const alberdiS = getStationSummary('alberdi');
+  const herraduraS = getStationSummary('herradura');
+  const clorindaS = getStationSummary('clorinda');
+  const pilcomayoS = getStationSummary('pilcomayo');
   const slope = formosaS.current - corrientesHeight;
-  const slopeEl = document.getElementById('hydraulicSlope');
-  if (slopeEl) slopeEl.textContent = `Δ ${fmt(slope)}m · ${corrientesHeight >= 6.5 ? 'Remanso activo' : 'Libre'}`;
+  document.getElementById('hydraulicSlope').textContent = `Δ ${fmt(slope)}m · ${corrientesHeight >= 6.5 ? 'Remanso activo' : 'Libre'}`;
 
   const nodes = [
-    { key: 'pilcomayo', name: 'Pto. Pilcomayo (AR)', short: 'Pilcomayo', h: getStationSummary('pilcomayo').current, a: 5.35, e: 6.00, pick: true },
-    { key: 'alberdi', name: 'Alberdi (PY · Ref. Formosa)', short: 'Alberdi*', h: alberdiS.current, a: 6.00, e: 7.00, pick: true },
-    { key: 'formosa', name: 'Pto. Formosa (AR)', short: 'Formosa', h: formosaS.current, a: 7.80, e: 8.30, pick: true },
-    { key: 'velaz', name: 'Pto. Velaz (Bermejo)', short: 'Velaz', h: state.liveData.downstream.velaz?.current ?? DOWNSTREAM_STATIONS.velaz.fallback, a: 4.50, e: 5.50, pick: false },
-    { key: 'bermejo', name: 'Pto. Bermejo (AR)', short: 'Bermejo', h: getStationSummary('bermejo').current, a: 6.50, e: 7.00, pick: true },
-    { key: 'cerrito', name: 'Isla del Cerrito (AR)', short: 'Cerrito', h: cerritoHeight, a: 6.20, e: 6.80, pick: true },
-    { key: 'corrientes', name: 'Corrientes (Paraná)', short: 'Corrientes', h: corrientesHeight, a: 6.50, e: 7.00, pick: false }
+    { key: 'pilcomayo', short: 'Pilcomayo', h: pilcomayoS.current, a: 5.35, e: 6.00, pick: true },
+    { key: 'clorinda', short: 'Clorinda*', h: clorindaS.current, a: 5.35, e: 6.00, pick: true },
+    { key: 'alberdi', short: 'Alberdi*', h: alberdiS.current, a: 6.00, e: 7.00, pick: true },
+    { key: 'formosa', short: 'Formosa', h: formosaS.current, a: 7.80, e: 8.30, pick: true },
+    { key: 'herradura', short: 'Herradura*', h: herraduraS.current, a: 7.80, e: 8.30, pick: true },
+    { key: 'velaz', short: 'Velaz', h: state.liveData.downstream.velaz?.current ?? DOWNSTREAM_STATIONS.velaz.fallback, a: 4.50, e: 5.50, pick: false },
+    { key: 'bermejo', short: 'Bermejo', h: getStationSummary('bermejo').current, a: 6.50, e: 7.00, pick: true },
+    { key: 'cerrito', short: 'Cerrito', h: cerritoHeight, a: 6.20, e: 6.80, pick: true },
+    { key: 'corrientes', short: 'Corrientes', h: corrientesHeight, a: 6.50, e: 7.00, pick: false }
   ];
 
-  // Propuesta A corridor strip
-  const cWrap = document.getElementById('corridorNodes');
-  if (cWrap) {
-    cWrap.replaceChildren();
-    nodes.forEach((n) => {
-      const cls = n.h >= n.e ? 'c-red' : n.h >= n.a ? 'c-amber' : 'c-green';
-      const pill = document.createElement('div');
-      pill.className = `c-pill${n.key === state.selectedKey ? ' selected' : ''}`;
-      if (n.pick) {
-        pill.setAttribute('data-pick-station', n.key);
-        pill.addEventListener('click', () => selectStation(n.key));
-      }
-
-      const top = document.createElement('div');
-      top.className = 'c-pill-top';
-      const dot = document.createElement('span');
-      dot.className = `c-dot ${cls}`;
-      top.append(dot, document.createTextNode(n.short));
-
-      const val = document.createElement('div');
-      val.className = 'c-pill-val';
-      val.textContent = `${fmt(n.h)} m`;
-
-      const meta = document.createElement('div');
-      meta.className = 'c-pill-meta';
-      meta.textContent = `A:${fmt(n.a, 1)} E:${fmt(n.e, 1)}`;
-
-      pill.append(top, val, meta);
-      cWrap.appendChild(pill);
-    });
-  }
-
-  // Propuesta B basin vertical columns
   renderBasinColumns(nodes, state.selectedKey);
 }
 

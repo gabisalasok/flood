@@ -9,6 +9,8 @@
 ## 1. ¿Qué es esta aplicación?
 Es un monitor hidrometeorológico independiente, web, minimalista y de acceso público en tiempo real basado en datos oficiales, diseñado para seguir el estado real del **Río Paraguay** en su tramo medio-inferior y su confluencia con el **Río Paraná**, cubriendo los pasos y ciudades ribereñas clave:
 - **Puerto Formosa** (Formosa, Argentina)
+- **Clorinda** (Formosa, Argentina — hidrómetro en Puerto Pilcomayo + clima propio)
+- **Herradura** (Formosa, Argentina — altura de referencia tomada de Puerto Formosa + clima propio)
 - **Alberdi** (Ñeembucú, Paraguay — altura de referencia tomada de Puerto Formosa; cruce fluvial directo)
 - **Puerto Pilcomayo** (Clorinda, Formosa, Argentina)
 - **Puerto Bermejo** (Chaco, Argentina)
